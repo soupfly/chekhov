@@ -6,7 +6,7 @@ A planning tool for writers that understands **what happens, to whom, when, and 
 
 ## Where we are now
 
-An early version that works on Linux, built from source.
+Version 0.1.0 is [available to download](https://github.com/soupfly/chekhov/releases/latest) for Linux.
 
 **Works today**
 - Import a Markdown or plain-text manuscript, or start a new story
@@ -15,7 +15,6 @@ An early version that works on Linux, built from source.
 - Dismiss a warning, or bring it back
 
 **Next**
-- A ready-made download
 - Reordering and deleting scenes, chapters, and places in the window
 - Feedback from a few writers (see [Before inviting writers](#before-inviting-writers) and section 8)
 
@@ -425,7 +424,7 @@ If those checks feel like magic, the product has a reason to exist.
 
 ### Before inviting writers
 
-- [ ] **A ready-made download** (AppImage or binary on a GitHub release, built by CI), so writers don't need Rust
+- [x] **A ready-made download** (AppImage or binary on a GitHub release, built by CI), so writers don't need Rust
 - [ ] Reorder and delete scenes, and show chapters (Phase 1)
 - [ ] Add and edit places and their travel times in the window; today the files are made by hand
 - [ ] Try non-English text (accents, Cyrillic, Greek, CJK): display, typing, tags, and names; bundle or load fonts where needed
