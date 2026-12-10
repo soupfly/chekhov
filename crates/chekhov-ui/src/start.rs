@@ -4,7 +4,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chekhov_core::{slug, split, write_project, Manuscript};
+use chekhov_core::{
+    import_scrivener, slug, split, write_demo, write_project, Manuscript, Template,
+};
 use eframe::egui;
 
 const RECENT_KEPT: usize = 8;
@@ -25,6 +27,7 @@ struct Entry {
 enum Kind {
     Story,
     Folder,
+    Scrivener,
     Manuscript,
 }
 
@@ -34,6 +37,7 @@ pub struct Start {
     recent_file: Option<PathBuf>,
     recent: Vec<PathBuf>,
     new_title: String,
+    template: Template,
     browsing: Option<Browsing>,
     folder: PathBuf,
     /// The contents of `folder`, read once when it is opened.
@@ -58,10 +62,27 @@ impl Start {
             recent: read_recent(&recent_file),
             recent_file: Some(recent_file),
             new_title: String::new(),
+            template: Template::Novel,
             browsing: None,
             folder,
             entries: Vec::new(),
             error: None,
+        }
+    }
+
+    /// If Chekhov has never been run here, makes the sample story and returns
+    /// it, so a new user sees a real finding straight away.
+    pub fn first_run(&mut self) -> Option<PathBuf> {
+        let never = self.recent_file.as_ref().is_some_and(|f| !f.exists());
+        if !never {
+            return None;
+        }
+        match sample(&self.documents) {
+            Ok(folder) => Some(folder),
+            Err(e) => {
+                self.error = Some(e);
+                None
+            }
         }
     }
 
@@ -107,6 +128,12 @@ impl Start {
                 if ui.button("Import a manuscript...").clicked() {
                     self.browse(Browsing::ForManuscript);
                 }
+                if ui.button("Try the sample story").clicked() {
+                    match sample(&self.documents) {
+                        Ok(folder) => chosen = Some(folder),
+                        Err(e) => self.error = Some(e),
+                    }
+                }
             });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
@@ -114,8 +141,15 @@ impl Start {
                     egui::TextEdit::singleline(&mut self.new_title).hint_text("New story title"),
                 );
                 let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                egui::ComboBox::from_id_salt("template")
+                    .selected_text(self.template.label())
+                    .show_ui(ui, |ui| {
+                        for t in Template::ALL {
+                            ui.selectable_value(&mut self.template, t, t.label());
+                        }
+                    });
                 if ui.button("Create").clicked() || enter {
-                    match new_story(&self.new_title, &self.documents) {
+                    match new_story(&self.new_title, self.template, &self.documents) {
                         Ok(folder) => {
                             self.new_title.clear();
                             chosen = Some(folder);
@@ -171,7 +205,7 @@ impl Start {
 
         ui.strong(match browsing {
             Browsing::ForStory => "Pick a story folder",
-            Browsing::ForManuscript => "Pick a .txt or .md file to import",
+            Browsing::ForManuscript => "Pick a .txt or .md file, or a Scrivener project, to import",
         });
         ui.horizontal(|ui| {
             if ui.button("Back").clicked() {
@@ -198,6 +232,7 @@ impl Start {
                     let label = match entry.kind {
                         Kind::Story => format!("{}  (story)", entry.name),
                         Kind::Folder => format!("{}/", entry.name),
+                        Kind::Scrivener => format!("{}  (Scrivener)", entry.name),
                         Kind::Manuscript => entry.name.clone(),
                     };
                     if ui.selectable_label(false, label).clicked() {
@@ -206,7 +241,9 @@ impl Start {
                                 chosen = Some(entry.path.clone());
                             }
                             Kind::Story | Kind::Folder => next = Some(entry.path.clone()),
-                            Kind::Manuscript => import_from = Some(entry.path.clone()),
+                            Kind::Scrivener | Kind::Manuscript => {
+                                import_from = Some(entry.path.clone());
+                            }
                         }
                     }
                 }
@@ -245,8 +282,11 @@ fn list(folder: &Path, manuscripts: bool) -> std::io::Result<Vec<Entry>> {
         if name.starts_with('.') {
             continue;
         }
+        let scrivener = path.extension().is_some_and(|e| e == "scriv");
         let kind = if path.is_dir() {
-            if is_story(&path) {
+            if manuscripts && scrivener {
+                Kind::Scrivener
+            } else if is_story(&path) {
                 Kind::Story
             } else {
                 Kind::Folder
@@ -286,19 +326,32 @@ fn create(manuscript: &Manuscript, title: &str, documents: &Path) -> Result<Path
     Ok(folder)
 }
 
-fn new_story(title: &str, documents: &Path) -> Result<PathBuf, String> {
+fn new_story(title: &str, template: Template, documents: &Path) -> Result<PathBuf, String> {
     let title = title.trim();
     if title.is_empty() {
         return Err("Type a title first.".into());
     }
-    let empty = Manuscript {
-        title: None,
-        scenes: Vec::new(),
-    };
-    create(&empty, title, documents)
+    let folder = free_folder(documents, &slug(title));
+    chekhov_core::new_story(&folder, title, template)
+        .map_err(|e| format!("Couldn't create {}: {e}", folder.display()))?;
+    Ok(folder)
+}
+
+/// A fresh copy of the sample story.
+fn sample(documents: &Path) -> Result<PathBuf, String> {
+    let folder = free_folder(documents, "chekhov-sample");
+    write_demo(&folder).map_err(|e| format!("Couldn't make the sample story: {e}"))?;
+    Ok(folder)
 }
 
 fn import(file: &Path, documents: &Path) -> Result<PathBuf, String> {
+    if file.is_dir() {
+        let name = file.file_stem().and_then(|s| s.to_str()).unwrap_or("story");
+        let folder = free_folder(documents, &slug(name));
+        import_scrivener(file, &folder)
+            .map_err(|e| format!("Couldn't import that project: {e}"))?;
+        return Ok(folder);
+    }
     let source = fs::read_to_string(file).map_err(|e| {
         if e.kind() == std::io::ErrorKind::InvalidData {
             "That isn't a plain text file. Save it as UTF-8 text first.".to_string()
@@ -353,12 +406,12 @@ mod tests {
     #[test]
     fn new_stories_never_reuse_a_folder() {
         let docs = scratch("new");
-        let first = new_story("My Book", &docs).unwrap();
-        let second = new_story("My Book", &docs).unwrap();
+        let first = new_story("My Book", Template::Novel, &docs).unwrap();
+        let second = new_story("My Book", Template::Novel, &docs).unwrap();
         assert_eq!(first, docs.join("my-book"));
         assert_eq!(second, docs.join("my-book-2"));
         assert_eq!(Project::load(&first).unwrap().title, "My Book");
-        assert!(new_story("  ", &docs).is_err());
+        assert!(new_story("  ", Template::Novel, &docs).is_err());
         fs::remove_dir_all(docs).unwrap();
     }
 
@@ -393,7 +446,7 @@ mod tests {
     #[test]
     fn recent_stories_that_are_gone_are_dropped() {
         let docs = scratch("recent");
-        let story = new_story("Kept", &docs).unwrap();
+        let story = new_story("Kept", Template::Novel, &docs).unwrap();
         let file = docs.join("config/recent.txt");
         write_recent(&file, &[docs.join("gone"), story.clone()]).unwrap();
         assert_eq!(read_recent(&file), [story]);

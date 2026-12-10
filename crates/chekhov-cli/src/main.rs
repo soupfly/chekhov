@@ -2,13 +2,27 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use chekhov_core::{check, slug, split, write_project, Project};
+use chekhov_core::{
+    check, export, import_csv, import_notes, import_scrivener, slug, split, take_snapshot,
+    write_project, Capture, Folder, Format, Project, TextFile,
+};
 
 const USAGE: &str = "Chekhov: a story planner that checks your continuity
 
 Usage:
   chekhov check [FOLDER]         Check a story (default: the current folder)
-  chekhov import FILE [FOLDER]   Split a .md or .txt manuscript into a new story
+  chekhov import FILE [FOLDER]   Split a .md or .txt manuscript into a new story,
+                                 or bring in a Scrivener .scriv project
+  chekhov add KIND FROM [FOLDER] Add characters, places or items from a .csv file
+                                 or a folder of notes
+  chekhov export FORMAT FOLDER [TO]
+                                 markdown, docx, fountain, outline, board, share,
+                                 wiki, scrivener or obsidian
+  chekhov snapshot NAME [FOLDER] Save a copy of the whole story as it is now
+  chekhov backups SCENE [FOLDER] List the earlier versions of a scene
+  chekhov restore SCENE NUMBER [FOLDER]
+                                 Put one of those versions back
+  chekhov capture [FOLDER]       Collect ideas from your phone (Ctrl+C to stop)
   chekhov --version
   chekhov --help
 ";
@@ -21,6 +35,20 @@ fn main() -> ExitCode {
         ["check", folder] => run_check(Path::new(folder)),
         ["import", file] => run_import(Path::new(file), None),
         ["import", file, folder] => run_import(Path::new(file), Some(Path::new(folder))),
+        ["add", kind, from] => run(add(kind, Path::new(from), Path::new("."))),
+        ["add", kind, from, folder] => run(add(kind, Path::new(from), Path::new(folder))),
+        ["export", format, folder] => run(run_export(format, Path::new(folder), None)),
+        ["export", format, folder, to] => {
+            run(run_export(format, Path::new(folder), Some(Path::new(to))))
+        }
+        ["snapshot", name] => run(snapshot(name, Path::new("."))),
+        ["snapshot", name, folder] => run(snapshot(name, Path::new(folder))),
+        ["backups", scene] => run(backups(scene, Path::new("."))),
+        ["backups", scene, folder] => run(backups(scene, Path::new(folder))),
+        ["restore", scene, number] => run(restore(scene, number, Path::new("."))),
+        ["restore", scene, number, folder] => run(restore(scene, number, Path::new(folder))),
+        ["capture"] => run(capture(Path::new("."))),
+        ["capture", folder] => run(capture(Path::new(folder))),
         ["--version" | "-V"] => {
             println!("chekhov {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -36,8 +64,114 @@ fn main() -> ExitCode {
     }
 }
 
+type Result = std::result::Result<(), Box<dyn std::error::Error>>;
+
+fn run(result: Result) -> ExitCode {
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("chekhov: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn add(kind: &str, from: &Path, story: &Path) -> Result {
+    let folder = match kind {
+        "scenes" => Folder::Scenes,
+        "characters" => Folder::Characters,
+        "places" => Folder::Places,
+        "items" => Folder::Items,
+        _ => return Err("the kind is scenes, characters, places or items".into()),
+    };
+    Project::load(story)?;
+    let added = if from.is_dir() {
+        import_notes(story, from, folder)?
+    } else {
+        import_csv(story, &std::fs::read_to_string(from)?, folder)?
+    };
+    println!("Added {added} {kind}.");
+    Ok(())
+}
+
+fn run_export(format: &str, story: &Path, to: Option<&Path>) -> Result {
+    let Some(format) = Format::ALL.into_iter().find(|f| f.word() == format) else {
+        let words: Vec<&str> = Format::ALL.iter().map(|f| f.word()).collect();
+        return Err(format!("the format is one of: {}", words.join(", ")).into());
+    };
+    let project = Project::load(story)?;
+    let to = to.map_or_else(
+        || PathBuf::from(format.file_name(&slug(&project.title))),
+        Path::to_path_buf,
+    );
+    export(&project, format, &to, usize::MAX).map_err(|e| format!("{}: {e}", to.display()))?;
+    println!("Made {}", to.display());
+    Ok(())
+}
+
+fn snapshot(name: &str, story: &Path) -> Result {
+    Project::load(story)?;
+    take_snapshot(story, name)?;
+    println!("Saved a snapshot called \"{name}\".");
+    Ok(())
+}
+
+fn backups(scene: &str, story: &Path) -> Result {
+    let (file, _) = TextFile::scene(story, scene)?;
+    let copies = file.backups();
+    if copies.is_empty() {
+        println!("There are no earlier versions of {scene} yet.");
+    }
+    for (n, path) in copies.iter().enumerate() {
+        let text = std::fs::read_to_string(path)?;
+        let words = chekhov_core::word_count(chekhov_core::body(&text));
+        let age = path
+            .metadata()?
+            .modified()?
+            .elapsed()
+            .map_or(0, |d| d.as_secs() / 60);
+        println!("{:>3}. {words} words, saved {age} minutes ago", n + 1);
+    }
+    Ok(())
+}
+
+fn restore(scene: &str, number: &str, story: &Path) -> Result {
+    let (mut file, current) = TextFile::scene(story, scene)?;
+    let copies = file.backups();
+    let copy = number
+        .parse::<usize>()
+        .ok()
+        .and_then(|n| copies.get(n.checked_sub(1)?))
+        .ok_or("no such version; see `chekhov backups`")?;
+    let text = std::fs::read_to_string(copy)?;
+    // What is there now is kept as a version too.
+    file.keep_copy(&current)?;
+    file.save(&text)?;
+    println!("Restored {scene}.");
+    Ok(())
+}
+
+fn capture(story: &Path) -> Result {
+    Project::load(story)?;
+    let capture = Capture::start(story, 8787).or_else(|_| Capture::start(story, 0))?;
+    println!(
+        "On your phone, on the same Wi-Fi, open:\n\n  {}\n",
+        capture.address
+    );
+    println!("Ideas are added to ideas.md. Press Ctrl+C to stop.");
+    capture.wait();
+    Ok(())
+}
+
 /// Reads the manuscript and writes a new project; the original is not changed.
 fn run_import(file: &Path, folder: Option<&Path>) -> ExitCode {
+    if file.extension().is_some_and(|e| e == "scriv") {
+        let name = file.file_stem().and_then(|s| s.to_str()).unwrap_or("story");
+        let to = folder.map_or_else(|| PathBuf::from(slug(name)), Path::to_path_buf);
+        return run(import_scrivener(file, &to)
+            .map(|n| println!("Brought {n} pages into {}", to.display()))
+            .map_err(Into::into));
+    }
     let source = match std::fs::read_to_string(file) {
         Ok(source) => source,
         Err(e) => {

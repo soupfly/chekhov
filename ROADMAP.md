@@ -6,17 +6,11 @@ A planning tool for writers that understands **what happens, to whom, when, and 
 
 ## Where we are now
 
-Version 0.2.0 is [available to download](https://github.com/soupfly/chekhov/releases/latest) for Linux.
+Version 0.3.0 is [available to download](https://github.com/soupfly/chekhov/releases/latest) for Linux. It has nearly all the features in section 6; the [guide](docs/GUIDE.md) describes them.
 
-**Works today**
-- Import a Markdown or plain-text manuscript, or start a new story
-- Write, add, reorder and delete scenes, and manage characters, with autosave and backups
-- Warnings for knowledge leaks, impossible journeys, setups that never pay off, and payoffs with no setup, including through flashbacks
-- Dismiss a warning, or bring it back
-
-**Next**
-- Adding places in the window
-- Feedback from a few writers (see [Before inviting writers](#before-inviting-writers) and section 8)
+**Still to do**
+- Trying it with real writers (section 8), which should decide what changes next
+- Name checks, timing the tags by hand, and trying screen readers and typing in non-Latin scripts
 
 ---
 
@@ -306,11 +300,11 @@ Each phase should end in something usable. Checkboxes track progress.
 - [x] Add `README.md` (including a one-page "how a project is laid out"), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue/PR templates
 - [x] CI with `fmt`, `clippy`, `test`, and `cargo deny` (licence allowlist)
 - [x] Publish the repo and this roadmap publicly
-- [ ] Write the data model: Project, Scene, Chapter/Part, Character, Place (with travel times), Item, Fact, Knowledge change, Relationship, Setup/Payoff, Thread, Moment, Idea, Finding
+- [x] [Write the data model](docs/data-model.md): Project, Scene, Chapter/Part, Character, Place (with travel times), Item, Fact, Knowledge change, Relationship, Setup/Payoff, Thread, Moment, Idea, Finding
 - [ ] Try the fact tags (5e) on ten scenes by hand and time it before fixing the file format
 - [x] Define the on-disk format and a sample project folder (a short public-domain-style demo story)
 - [x] `cargo new` workspace with `chekhov-core` and `chekhov-cli`; set up the low-RAM build profile and `cargo check` loop
-- [ ] Parser/serializer with round-trip tests (hand-edit file → load → save → no diff)
+- [x] Parser/serializer with round-trip tests (hand-edit file → load → save → no diff)
 - [x] Safe saves from the first write: temp file then rename; never overwrite a file that failed to parse
 - [x] `chekhov check` on the demo novel prints findings (even if there is just one check) before any UI work
 - [x] Pick the front end: `egui`, after measuring RAM and compile time (the web and TUI options were not measured)
@@ -319,82 +313,83 @@ Each phase should end in something usable. Checkboxes track progress.
 - [x] Create and edit scenes
 - [x] Reorder and delete scenes; show chapters in the scene list
 - [x] A basic text box for each scene, so there is somewhere to write and type tags (plain text only; editing the files in another editor also works)
-- [ ] Views: outline list, corkboard, and a simple linear timeline
-- [ ] Scene fields: POV, location, characters present, summary, status, goal/conflict/outcome (all optional)
-- [ ] Quick-capture box and idea parking lot
+- [x] Views: outline list, corkboard, and a simple linear timeline
+- [x] Scene fields: POV, location, characters present, summary, status, goal/conflict/outcome (all optional)
+- [x] Quick-capture box and idea parking lot
 - [x] Undo/redo; autosave to files
 - [x] Rotating backups and outside-change detection (5f)
 - [x] Project trash for deleted scenes (5f)
 - [x] Dark and light themes
-- [ ] Keyboard access and scalable text (5g)
+- [x] Keyboard access and scalable text (5g)
 - [x] Linux install script that builds from source and adds a menu entry
-- [ ] A demo project that opens on first run
-- [ ] Search across everything
+- [x] A demo project that opens on first run
+- [x] Search across everything
 - [x] Simple manuscript import: split a Markdown or plain-text file into chapters and scenes at headings and scene breaks
 
 ### Phase 2 — Story bible
 - [x] Characters: add and edit them in the window
-- [ ] Places and items in the window
-- [ ] `[[wiki links]]` between notes and scenes, with backlinks
+- [x] Places in the window
+- [x] Items in the window
+- [x] `[[wiki links]]` between notes and scenes, with backlinks
 - [x] Per-character "appears in" derived automatically
-- [ ] Tags and saved filters
-- [ ] Import characters/scenes from Markdown, CSV, and Scrivener `.scriv` (read-only)
+- [x] Tags and saved filters
+- [x] Import characters/scenes from Markdown, CSV, and Scrivener `.scriv` (read-only)
 
 ### Phase 3 — Time & knowledge engine *(the wedge)*
 - [x] Story-time: relative ("3 days after scene X") and numbered days
-- [ ] Calendar dates and custom calendars
+- [x] Calendar dates and custom calendars
 - [x] Flashbacks: character knowledge follows story order, not reading order
-- [ ] Per-character timeline lanes showing where each character is
+- [x] Per-character timeline lanes showing where each character is
 - [x] Travel times between places, entered by the writer; no travel warning where none is given
 - [x] Impossible-journey check (travel too fast)
-- [ ] Age mismatches, and two places at once where no travel time is given
+- [x] Age mismatches, and two places at once where no travel time is given
 - [x] **Facts** and **knowledge states**: who learns, knows, suspects, believes, or is lying about each fact, per scene
 - [x] Fact tags typed in the scene (5e)
-- [ ] The "What changes here?" row and autocomplete
+- [x] The "What changes here?" row and autocomplete
 - [x] Findings list with dismiss/silence that persists
-- [ ] Reader-knowledge track alongside character-knowledge tracks, following reading order
+- [x] Reader-knowledge track alongside character-knowledge tracks, following reading order
 - [x] Knowledge-leak check ("character acts on a fact they haven't learned yet")
-- [ ] Mystery/reveal view: what the reader knows vs. suspects vs. doesn't know, over time
+- [x] Mystery/reveal view: what the reader knows vs. suspects vs. doesn't know, over time
 
 ### Phase 4 — Setups, payoffs & threads
 - [x] Mark a scene as planting/paying off a promise, foreshadow, or Chekhov's gun
 - [x] Orphan report: planted and never paid off; paid off with no plant
-- [ ] Plot threads/subplots as colored lanes across scenes; thread health (long gaps, dropped threads)
-- [ ] Multi-POV views, with a toggle between story order and reading order
+- [x] Plot threads/subplots as colored lanes across scenes; thread health (long gaps, dropped threads)
+- [x] Multi-POV views, with a toggle between story order and reading order
 
 ### Phase 5 — Arcs, structure & pacing
-- [ ] Structure overlays: three-act, Save the Cat, Hero's Journey, Story Grid, Kishōtenketsu, custom — switchable and comparable
-- [ ] Beat placement shown against actual scene positions (e.g., "midpoint lands at 38%")
-- [ ] Character arc view (want / need / lie / change) with scene-level markers
-- [ ] Tension and emotional-value curves derived from scene fields
-- [ ] Relationship graph with a scene scrubber
-- [ ] Pacing view: scene length, POV balance, action vs. reflection
+- [x] Structure overlays: three-act, Save the Cat, Hero's Journey, Story Grid, Kishōtenketsu, custom — switchable and comparable
+- [x] Beat placement shown against actual scene positions (e.g., "midpoint lands at 38%")
+- [x] Character arc view (want / need / lie / change) with scene-level markers
+- [x] Tension and emotional-value curves derived from scene fields
+- [x] Relationship graph with a scene scrubber
+- [x] Pacing view: scene length, POV balance, action vs. reflection
 
 ### Phase 6 — Revision & what-if branches
-- [ ] Snapshots of the whole plan, named and diffable
-- [ ] Branches: try "what if the mentor lives" without losing the original; merge or discard
-- [ ] Ripple view: pick a scene/fact → show everything that depends on it (knowledge, threads, setups, timeline)
-- [ ] Revision checklist generated from open findings, notes-to-self, and editor/beta feedback
-- [ ] Git-friendly output so users can version the folder themselves
+- [x] Snapshots of the whole plan, named and diffable
+- [x] Branches: try "what if the mentor lives" without losing the original; merge or discard
+- [x] Ripple view: pick a scene/fact → show everything that depends on it (knowledge, threads, setups, timeline)
+- [x] Revision checklist generated from open findings, notes-to-self, and editor/beta feedback
+- [x] Git-friendly output so users can version the folder themselves
 
 ### Phase 7 — Continuity checker
-- [ ] One "Findings" panel collecting all checks (schedule, knowledge, orphans, and the pattern checks below)
-- [ ] Reasons on dismissed findings, and a view to review or restore them
-- [ ] Trait tracker with scene-anchored changes (eye colour, injuries, possessions)
-- [ ] Simple pattern checks (no LLM, optional): clashing descriptions, name spelling drift, characters mentioned but not listed
+- [x] One "Findings" panel collecting all checks (schedule, knowledge, orphans, and the pattern checks below)
+- [x] Reasons on dismissed findings, and a view to review or restore them
+- [x] Trait tracker with scene-anchored changes (eye colour, injuries, possessions)
+- [x] Simple pattern checks (no LLM, optional): clashing descriptions, name spelling drift, characters mentioned but not listed
 
 ### Phase 8 — Drafting handoff & export
-- [ ] Fuller drafting view (distraction-free, building on the Phase 1 text box); scene cards linked to prose files with word counts and status
-- [ ] Reverse outline: building on the Phase 1 import, list the known character names found in each; the writer fills in POV and summaries
-- [ ] Export: Markdown, DOCX, Fountain (screenplays), Scrivener-friendly, plain outline, printable PDF of boards (fact tags stripped)
-- [ ] Round-trip with Obsidian (vault-compatible links)
+- [x] Fuller drafting view (distraction-free, building on the Phase 1 text box); scene cards linked to prose files with word counts and status
+- [x] Reverse outline: building on the Phase 1 import, list the known character names found in each; the writer fills in POV and summaries
+- [x] Export: Markdown, DOCX, Fountain (screenplays), Scrivener-friendly, plain outline, printable PDF of boards (fact tags stripped). *Boards are a web page to print or save as PDF.*
+- [x] Round-trip with Obsidian (vault-compatible links)
 
 ### Phase 9 — Series, sharing & extras
-- [ ] Series bible spanning several projects; shared characters/places/facts
-- [ ] Spoiler-aware wiki: entries show only what's revealed up to a chosen point
-- [ ] Read-only shareable export (single HTML file) for editors and beta readers, with comment import
-- [ ] Interactive/branching-narrative mode and TTRPG campaign prep as variant templates
-- [ ] Quick-capture web page for phones on the local network
+- [x] Series bible spanning several projects; shared characters/places/facts
+- [x] Spoiler-aware wiki: entries show only what's revealed up to a chosen point
+- [x] Read-only shareable export (single HTML file) for editors and beta readers, with comment import
+- [x] Interactive/branching-narrative mode and TTRPG campaign prep as variant templates
+- [x] Quick-capture web page for phones on the local network
 
 ---
 
@@ -426,9 +421,9 @@ If those checks feel like magic, the product has a reason to exist.
 
 - [x] **A ready-made download** (AppImage or binary on a GitHub release, built by CI), so writers don't need Rust
 - [x] Reorder and delete scenes, and show chapters (Phase 1)
-- [ ] Add and edit places and their travel times in the window; today the files are made by hand
-- [ ] Try non-English text (accents, Cyrillic, Greek, CJK): display, typing, tags, and names; bundle or load fonts where needed
-- [ ] Check screen-reader support (eframe's `accesskit` feature is currently off)
+- [x] Add and edit places and their travel times in the window
+- [ ] Try non-English text (accents, Cyrillic, Greek, CJK): display, typing, tags, and names; bundle or load fonts where needed. *Display works; typing with an input method hasn't been tried.*
+- [ ] Check screen-reader support (eframe's `accesskit` feature is now on, but hasn't been tried with a screen reader)
 
 ### Then: test with real writers
 

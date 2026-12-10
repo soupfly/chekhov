@@ -5,21 +5,41 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{dismiss, order, time, Character, Place, Problem, Scene, Tag, Verb};
+use crate::header::{self, unquote, Header};
+use crate::{
+    dismiss, order, place, text, time, Calendar, Character, Item, Place, Problem, Scene, Tag, Verb,
+};
 
 /// The newest project format this version understands.
 const FORMAT_VERSION: u32 = 1;
 
+/// The choices in `project.toml`.
+#[derive(Debug, Clone, Default)]
+pub struct Settings {
+    pub calendar: Calendar,
+    /// Look for misspelled names and characters missing from `present`.
+    pub pattern_checks: bool,
+    /// Scenes lead to one another by `choices:`.
+    pub interactive: bool,
+    /// A folder of pages shared with other books.
+    pub series: Option<PathBuf>,
+}
+
 #[derive(Debug)]
 pub struct Project {
     pub title: String,
+    pub root: PathBuf,
+    pub settings: Settings,
     /// In reading order: as listed in `order.txt`, otherwise by file name.
     pub scenes: Vec<Scene>,
     pub characters: Vec<Character>,
     pub places: Vec<Place>,
+    pub items: Vec<Item>,
     pub problems: Vec<Problem>,
     /// Ids of findings the writer has dismissed.
     pub dismissed: HashSet<String>,
+    /// Why, for those where the writer said.
+    pub reasons: HashMap<String, String>,
 }
 
 #[derive(Debug)]
@@ -43,6 +63,40 @@ fn error(path: &Path, message: impl ToString) -> LoadError {
     }
 }
 
+/// A file about a character, place or item, before it's known which.
+struct Sheet {
+    id: String,
+    name: String,
+    header: Header,
+    links: Vec<String>,
+    shared: Option<PathBuf>,
+}
+
+/// Every file in `folder` of this story, then any in the series that this story
+/// doesn't have its own version of.
+fn sheets(root: &Path, series: Option<&Path>, folder: &str) -> Result<Vec<Sheet>, LoadError> {
+    let mut sheets: Vec<Sheet> = Vec::new();
+    for (base, shared) in [(Some(root), false), (series, true)] {
+        let Some(base) = base else { continue };
+        for (id, path) in markdown_files(&base.join(folder))? {
+            if sheets.iter().any(|s| s.id == id) {
+                continue;
+            }
+            let text = read(&path)?;
+            let (header, body) = header::split(&text).map_err(|m| error(&path, m))?;
+            sheets.push(Sheet {
+                name: header.text("name").unwrap_or_else(|| id.clone()),
+                links: text::links(body),
+                shared: shared.then(|| base.to_path_buf()),
+                id,
+                header,
+            });
+        }
+    }
+    sheets.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(sheets)
+}
+
 impl Project {
     pub fn load(root: &Path) -> Result<Project, LoadError> {
         let manifest = root.join("project.toml");
@@ -64,37 +118,124 @@ impl Project {
         }
 
         let mut problems = Vec::new();
+        let mut complain = |file: &str, message: String| {
+            problems.push(Problem {
+                file: file.to_string(),
+                message,
+            })
+        };
+
+        let calendar = match toml_value(&text, "months") {
+            Some(months) => Calendar::parse(&months).unwrap_or_else(|| {
+                complain(
+                    "project.toml",
+                    "can't read the months; use \"Name:30, Name:31\"".into(),
+                );
+                Calendar::default()
+            }),
+            None => Calendar::default(),
+        };
+        let flag = |key| toml_value(&text, key).is_some_and(|v| v == "true");
+        // A branch lives inside `.chekhov`, so paths count from the real story.
+        let home = root
+            .ancestors()
+            .find(|a| a.file_name().is_some_and(|n| n == ".chekhov"))
+            .and_then(Path::parent)
+            .unwrap_or(root);
+        // A folder of characters, places and items shared between books.
+        let series = toml_value(&text, "series").map(|path| home.join(path));
+        let settings = Settings {
+            series: series.clone(),
+            calendar,
+            pattern_checks: flag("pattern_checks"),
+            interactive: flag("interactive"),
+        };
+        if let Some(series) = series.as_deref().filter(|s| !s.is_dir()) {
+            complain(
+                "project.toml",
+                format!("can't find the series folder {}", series.display()),
+            );
+        }
+        let series = series.as_deref();
 
         let mut characters = Vec::new();
-        for (id, path) in markdown_files(&root.join("characters"))? {
-            let text = read(&path)?;
-            let (header, _) = split_header(&text).map_err(|m| error(&path, m))?;
+        for sheet in sheets(root, series, "characters")? {
+            let h = &sheet.header;
+            let mut date = |key: &str| {
+                let written = h.text(key)?;
+                let day = time::absolute(&written, &settings.calendar);
+                if day.is_none() {
+                    complain(
+                        &format!("characters/{}.md", sheet.id),
+                        format!("can't work out the date \"{written}\""),
+                    );
+                }
+                day
+            };
+            let born = date("born");
+            let died = date("died");
             characters.push(Character {
-                name: header.text("name").unwrap_or_else(|| id.clone()),
-                id,
-                knows: header.list("knows"),
+                knows: h.list("knows"),
+                born,
+                died,
+                traits: h.map("traits"),
+                relationships: h.map("relationships"),
+                aliases: h.list("aliases"),
+                labels: h.list("labels"),
+                fields: h.fields(),
+                links: sheet.links,
+                shared: sheet.shared,
+                name: sheet.name,
+                id: sheet.id,
             });
         }
 
         let mut places = Vec::new();
-        for (id, path) in markdown_files(&root.join("places"))? {
-            let text = read(&path)?;
-            let (header, _) = split_header(&text).map_err(|m| error(&path, m))?;
+        for sheet in sheets(root, series, "places")? {
             let mut travel = Vec::new();
-            for (to, how_long) in header.map("travel") {
+            for (to, how_long) in sheet.header.map("travel") {
                 match time::duration(&how_long) {
                     Some(days) => travel.push((to, days)),
-                    None => problems.push(Problem {
-                        file: format!("places/{id}.md"),
-                        message: format!("can't read the travel time \"{how_long}\""),
-                    }),
+                    None => complain(
+                        &format!("places/{}.md", sheet.id),
+                        format!("can't read the travel time \"{how_long}\""),
+                    ),
                 }
             }
-            places.push(Place { id, travel });
+            places.push(Place {
+                travel,
+                aliases: sheet.header.list("aliases"),
+                labels: sheet.header.list("labels"),
+                fields: sheet.header.fields(),
+                links: sheet.links,
+                shared: sheet.shared,
+                name: sheet.name,
+                id: sheet.id,
+            });
+        }
+        // A writer may refer to a place by its name; the checks use its id.
+        let known = places.clone();
+        let id_of = |text: String| place::find(&known, &text).map_or(text, |p| p.id.clone());
+        for p in &mut places {
+            for (to, _) in &mut p.travel {
+                *to = id_of(std::mem::take(to));
+            }
         }
 
+        let items = sheets(root, series, "items")?
+            .into_iter()
+            .map(|sheet| Item {
+                aliases: sheet.header.list("aliases"),
+                labels: sheet.header.list("labels"),
+                fields: sheet.header.fields(),
+                links: sheet.links,
+                shared: sheet.shared,
+                name: sheet.name,
+                id: sheet.id,
+            })
+            .collect();
+
         let mut scenes = Vec::new();
-        let mut whens = Vec::new();
         let mut files = markdown_files(&root.join("scenes"))?;
         let listed = order::read(root).map_err(|e| error(&root.join("order.txt"), e))?;
         let position: HashMap<&str, usize> = listed
@@ -106,7 +247,7 @@ impl Project {
         files.sort_by_key(|(id, _)| position.get(id.as_str()).copied().unwrap_or(usize::MAX));
         for (id, path) in files {
             let text = read(&path)?;
-            let (header, body) = split_header(&text).map_err(|m| error(&path, m))?;
+            let (header, body) = header::split(&text).map_err(|m| error(&path, m))?;
 
             let mut tags = Vec::new();
             let first_body_line = text.lines().count() - body.lines().count() + 1;
@@ -117,46 +258,76 @@ impl Project {
                 }
                 match parse_tag(line) {
                     Some(tag) => tags.push(tag),
-                    None => problems.push(Problem {
-                        file: format!("scenes/{id}.md"),
-                        message: format!(
+                    None => complain(
+                        &format!("scenes/{id}.md"),
+                        format!(
                             "line {}: can't read the tag \"{line}\"",
                             first_body_line + n
                         ),
-                    }),
+                    ),
                 }
             }
 
+            let pov = header.text("pov");
             let mut present = header.list("present");
-            if let Some(pov) = header.text("pov") {
-                if !present.iter().any(|p| same_name(p, &pov)) {
-                    present.push(pov);
+            if let Some(pov) = &pov {
+                if !present.iter().any(|p| same_name(p, pov)) {
+                    present.push(pov.clone());
                 }
             }
 
-            whens.push(header.text("when"));
             scenes.push(Scene {
                 title: header.text("title").unwrap_or_else(|| id.clone()),
                 chapter: header.text("chapter"),
-                place: header.text("place"),
+                place: header.text("place").map(id_of),
+                pov,
                 present,
                 day: 0,
                 dated: false,
+                minute: None,
                 tags,
+                fields: header.fields(),
+                threads: header.list("threads"),
+                labels: header.list("labels"),
+                choices: header.list("choices"),
+                words: text::word_count(body),
+                links: text::links(body),
+                notes: text::notes(body),
+                proper_words: if settings.pattern_checks {
+                    text::proper_words(body)
+                } else {
+                    Vec::new()
+                },
                 id,
             });
         }
 
-        time::resolve(&mut scenes, &whens, &mut problems);
-        let dismissed = dismiss::read(root).map_err(|e| error(&root.join("dismissed.txt"), e))?;
+        for folder in ["scenes", "characters", "places", "items"] {
+            for (id, _) in markdown_files(&root.join(folder))? {
+                if is_conflict_copy(&id) {
+                    problems.push(Problem {
+                        file: format!("{folder}/{id}.md"),
+                        message: "looks like a copy made by a syncing tool; compare it with \
+                                  the original, then delete one"
+                            .to_string(),
+                    });
+                }
+            }
+        }
+        time::resolve(&mut scenes, &settings.calendar, &mut problems);
+        let reasons = dismiss::read(root).map_err(|e| error(&root.join("dismissed.txt"), e))?;
 
         Ok(Project {
             title,
+            root: root.to_path_buf(),
+            settings,
             scenes,
             characters,
             places,
+            items,
             problems,
-            dismissed,
+            dismissed: reasons.keys().cloned().collect(),
+            reasons: reasons.into_iter().filter(|(_, r)| !r.is_empty()).collect(),
         })
     }
 }
@@ -169,8 +340,14 @@ fn read(path: &Path) -> Result<String, LoadError> {
     fs::read_to_string(path).map_err(|e| error(path, e))
 }
 
+/// Names that Syncthing, Dropbox and others give a second version of a file.
+fn is_conflict_copy(name: &str) -> bool {
+    let name = name.to_lowercase();
+    name.contains(".sync-conflict-") || name.contains("conflicted copy")
+}
+
 /// `(id, path)` for each `.md` file in `dir`, sorted. A missing folder is empty.
-fn markdown_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, LoadError> {
+pub(crate) fn markdown_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, LoadError> {
     if !dir.exists() {
         return Ok(Vec::new());
     }
@@ -188,108 +365,12 @@ fn markdown_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, LoadError> {
 }
 
 /// A top-level `key = value` from `project.toml`.
-fn toml_value(text: &str, key: &str) -> Option<String> {
+pub(crate) fn toml_value(text: &str, key: &str) -> Option<String> {
     text.lines()
         .take_while(|line| !line.trim_start().starts_with('['))
         .filter_map(|line| line.split_once('='))
         .find(|(k, _)| k.trim() == key)
         .map(|(_, v)| unquote(v))
-}
-
-fn unquote(value: &str) -> String {
-    let v = value.trim();
-    for quote in ['"', '\''] {
-        if let Some(inner) = v.strip_prefix(quote).and_then(|v| v.strip_suffix(quote)) {
-            return inner.to_string();
-        }
-    }
-    v.to_string()
-}
-
-/// The small part of YAML that Chekhov headers use: `key: value`,
-/// `key: [a, b]`, and indented `- item` or `name: value` lines under a key.
-#[derive(Default)]
-struct Header {
-    values: HashMap<String, String>,
-    nested: HashMap<String, Vec<String>>,
-}
-
-impl Header {
-    fn text(&self, key: &str) -> Option<String> {
-        self.values
-            .get(key)
-            .map(|v| unquote(v))
-            .filter(|v| !v.is_empty())
-    }
-
-    fn list(&self, key: &str) -> Vec<String> {
-        if let Some(value) = self.text(key) {
-            value
-                .trim_start_matches('[')
-                .trim_end_matches(']')
-                .split(',')
-                .map(unquote)
-                .filter(|v| !v.is_empty())
-                .collect()
-        } else {
-            self.nested
-                .get(key)
-                .into_iter()
-                .flatten()
-                .filter_map(|line| line.strip_prefix("- "))
-                .map(unquote)
-                .collect()
-        }
-    }
-
-    fn map(&self, key: &str) -> Vec<(String, String)> {
-        self.nested
-            .get(key)
-            .into_iter()
-            .flatten()
-            .filter_map(|line| line.split_once(':'))
-            .map(|(k, v)| (unquote(k), unquote(v)))
-            .collect()
-    }
-}
-
-/// Splits a file into its `---` header and the text after it.
-fn split_header(text: &str) -> Result<(Header, &str), String> {
-    let text = text.trim_start_matches('\u{feff}');
-    let mut header = Header::default();
-    let mut lines = text.split_inclusive('\n');
-    let Some(first) = lines.next() else {
-        return Ok((header, text));
-    };
-    if first.trim_end() != "---" {
-        return Ok((header, text));
-    }
-
-    let mut used = first.len();
-    let mut key = String::new();
-    for line in lines {
-        used += line.len();
-        let line = line.trim_end();
-        if line == "---" {
-            return Ok((header, &text[used..]));
-        }
-        if line.trim().is_empty() || line.trim_start().starts_with('#') {
-            continue;
-        }
-        if line.starts_with([' ', '\t']) || line.starts_with("- ") {
-            header
-                .nested
-                .entry(key.clone())
-                .or_default()
-                .push(line.trim().to_string());
-        } else if let Some((k, v)) = line.split_once(':') {
-            key = k.trim().to_string();
-            header.values.insert(key.clone(), v.trim().to_string());
-        } else {
-            return Err(format!("can't read the header line \"{line}\""));
-        }
-    }
-    Err("the header starts with --- but never ends".into())
 }
 
 /// `@Who verb [[target]]`, `@[[Long Name]] verb [[target]]`, or `@plants [[x]]`.
@@ -304,23 +385,12 @@ fn parse_tag(line: &str) -> Option<Tag> {
     };
     let rest = rest.trim();
 
-    let setup_verb = match first {
-        "plants" => Some(Verb::Plants),
-        "pays-off" => Some(Verb::PaysOff),
-        _ => None,
-    };
-    let (who, verb, target) = match setup_verb {
+    let find = |word: &str| Verb::ALL.into_iter().find(|v| v.word() == word);
+    let (who, verb, target) = match find(first).filter(|v| !v.needs_who()) {
         Some(verb) => (None, verb, rest),
         None => {
             let (word, target) = rest.split_once(char::is_whitespace)?;
-            let verb = match word {
-                "learns" => Verb::Learns,
-                "suspects" => Verb::Suspects,
-                "wrongly-believes" => Verb::WronglyBelieves,
-                "lies-about" => Verb::LiesAbout,
-                "acts-on" => Verb::ActsOn,
-                _ => return None,
-            };
+            let verb = find(word).filter(|v| v.needs_who())?;
             (Some(first.trim().to_string()), verb, target.trim())
         }
     };
@@ -350,6 +420,9 @@ mod tests {
         let tag = parse_tag("@plants [[silver-whistle]]").unwrap();
         assert_eq!(tag.who, None);
         assert_eq!(tag.verb, Verb::Plants);
+
+        let tag = parse_tag("@Mara has [[eyes: green]]").unwrap();
+        assert_eq!(tag.verb, Verb::Has);
     }
 
     #[test]
@@ -360,24 +433,10 @@ mod tests {
             "@Jonah learns [[]]",
             "@Old Tom learns [[key]]",
             "@plants",
+            "@Jonah plants [[key]]",
             "@Jonah learns [[a]] [[b]]",
         ] {
             assert!(parse_tag(line).is_none(), "{line}");
         }
-    }
-
-    #[test]
-    fn reads_headers() {
-        let text = "---\ntitle: \"A: b\"\nknows:\n  - one\n  - two\ntravel:\n  harbor: 2 days\n---\nBody\n";
-        let (header, body) = split_header(text).unwrap();
-        assert_eq!(header.text("title").as_deref(), Some("A: b"));
-        assert_eq!(header.list("knows"), ["one", "two"]);
-        assert_eq!(header.map("travel"), [("harbor".into(), "2 days".into())]);
-        assert_eq!(body, "Body\n");
-    }
-
-    #[test]
-    fn unfinished_header_is_an_error() {
-        assert!(split_header("---\ntitle: x\n").is_err());
     }
 }

@@ -7,4 +7,4 @@ license.workspace = true
 
 [dependencies]
 chekhov-core = { path = "../chekhov-core" }
-eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow", "x11", "wayland"] }

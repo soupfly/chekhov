@@ -62,6 +62,23 @@ impl TextFile {
         Self::open(path, backups.join(id))
     }
 
+    /// Opens `places/<id>.md` in the same way.
+    pub fn place(project: &Path, id: &str) -> io::Result<(TextFile, String)> {
+        Self::page(project, "places", id)
+    }
+
+    /// Opens any page: `<folder>/<id>.md`.
+    pub fn page(project: &Path, folder: &str, id: &str) -> io::Result<(TextFile, String)> {
+        let path = project.join(folder).join(format!("{id}.md"));
+        let backups = project.join(".chekhov").join("backups");
+        // Scenes sit at the top level, where earlier versions put them.
+        let backups = match folder {
+            "scenes" => backups.join(id),
+            _ => backups.join(folder).join(id),
+        };
+        Self::open(path, backups)
+    }
+
     fn open(path: PathBuf, backups: PathBuf) -> io::Result<(TextFile, String)> {
         let text = fs::read_to_string(&path)?;
         let file = TextFile {
@@ -126,6 +143,13 @@ impl TextFile {
             .ok()
             .and_then(|copies| number(copies.last()?))
             .is_some_and(|newest| now().abs_diff(newest) < BACKUP_EVERY.as_millis())
+    }
+
+    /// Earlier versions of this file, newest first.
+    pub fn backups(&self) -> Vec<PathBuf> {
+        let mut copies = list(&self.backups).unwrap_or_default();
+        copies.reverse();
+        copies
     }
 
     /// Writes `text` into the backups folder and drops the oldest ones.

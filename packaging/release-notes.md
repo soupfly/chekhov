@@ -9,4 +9,6 @@ An early version for writers to try. Keep your own copy of anything important.
 Nothing is installed. To remove Chekhov, delete the file. Your stories are kept in
 your Documents folder.
 
+New here? [Read the guide.](https://github.com/soupfly/chekhov/blob/main/docs/GUIDE.md)
+
 [Tell us how it goes.](https://github.com/soupfly/chekhov/issues/new/choose)

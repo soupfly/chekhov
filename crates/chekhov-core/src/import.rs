@@ -257,6 +257,7 @@ pub fn write_project(manuscript: &Manuscript, title: &str, folder: &Path) -> io:
 
     // Written last: a folder is only a project once all its scenes are there.
     let title = title.replace(['"', '\\'], "'");
+    fs::write(folder.join(".gitignore"), ".chekhov/\n")?;
     let mut file = fs::File::create_new(folder.join("project.toml"))?;
     writeln!(file, "format_version = 1\ntitle = \"{title}\"")?;
     file.sync_all()
