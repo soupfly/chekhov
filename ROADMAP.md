@@ -139,6 +139,9 @@ Crate names and licences are from memory; verify versions and licences when the 
 *So far:* the first `chekhov check` uses only the standard library, reading a small subset of YAML and TOML by hand. Add `serde` and `toml_edit` when Chekhov starts writing files.
 
 **Front end (decided after the Phase 0 spike)**
+
+*egui spike (December 2026, eframe 0.38, on the 3.5 GB laptop):* a read-only window uses about 90 MB of RAM (release). First build about 2 min (debug) or 3 min (release), peaking near 850 MB in the compiler. Release binary 13 MB. Still to check: non-English text (the default fonts have limited coverage) and screen-reader support (eframe's `accesskit` feature is off in the spike). The local web and TUI options have not been measured.
+
 - `egui`/`eframe`: current lean. Light, immediate-mode, MIT/Apache. Weak on rich text editing and accessibility.
 - `ratatui`: terminal UI. Lowest RAM and fastest build; poor for corkboards and graphs.
 - Local web UI: `tiny_http` + static HTML/JS (Cytoscape.js for graphs, vis-timeline for timelines). Best for visuals, but two languages.

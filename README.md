@@ -17,6 +17,15 @@ It reports:
 - a journey that is too short
 - a setup that never pays off, or a payoff with no setup
 
+## Open the window
+
+```bash
+cargo run --release -p chekhov-ui -- examples/demo-novel
+```
+
+It shows your scenes, their text and the findings. It can't edit yet.
+The first build takes a few minutes.
+
 ## Bring in your own story
 
 ```bash

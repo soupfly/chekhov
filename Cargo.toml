@@ -1,5 +1,7 @@
 [workspace]
-members = ["crates/chekhov-core", "crates/chekhov-cli"]
+members = ["crates/chekhov-core", "crates/chekhov-cli", "crates/chekhov-ui"]
+# Plain `cargo run` and `cargo test` skip the window, which is slower to build.
+default-members = ["crates/chekhov-core", "crates/chekhov-cli"]
 resolver = "2"
 
 [workspace.package]
