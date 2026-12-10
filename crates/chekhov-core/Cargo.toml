@@ -1,0 +1,8 @@
+[package]
+name = "chekhov-core"
+description = "Story model and continuity checks for Chekhov"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

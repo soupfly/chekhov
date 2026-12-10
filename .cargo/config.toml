@@ -1,0 +1,3 @@
+# Keep compiles gentle on low-memory machines.
+[build]
+jobs = 2

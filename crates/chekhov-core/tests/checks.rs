@@ -1,0 +1,108 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use chekhov_core::{check, Project};
+
+/// Writes a throwaway project and returns its folder.
+fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("project.toml"), "format_version = 1\n").unwrap();
+    for (path, text) in files {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    root
+}
+
+fn ids(root: &Path) -> Vec<String> {
+    let project = Project::load(root).unwrap();
+    check(&project).into_iter().map(|f| f.id).collect()
+}
+
+#[test]
+fn demo_novel_finds_exactly_the_planted_mistakes() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/demo-novel");
+    let project = Project::load(&root).unwrap();
+    assert!(project.problems.is_empty(), "{:?}", project.problems);
+    assert_eq!(
+        ids(&root),
+        [
+            "unpaid:silver-whistle",
+            "leak:04-the-ferry:jonah:well-key",
+            "journey:04-the-ferry:05-the-woman-at-the-shrine:ines",
+            "missing:ferry-warning",
+        ]
+    );
+}
+
+#[test]
+fn untagged_undated_scenes_cause_no_warnings() {
+    let root = project(
+        "untagged",
+        &[
+            ("scenes/1.md", "---\nplace: a\npov: Ann\n---\nText\n"),
+            ("scenes/2.md", "---\nplace: b\npov: Ann\n---\nText\n"),
+            ("places/a.md", "---\ntravel:\n  b: 5 days\n---\n"),
+        ],
+    );
+    assert!(ids(&root).is_empty());
+}
+
+#[test]
+fn learning_and_acting_in_one_scene_is_fine_in_either_order() {
+    let root = project(
+        "same-scene",
+        &[("scenes/1.md", "@Ann acts-on [[x]]\n@ann learns [[x]]\n")],
+    );
+    assert!(ids(&root).is_empty());
+}
+
+#[test]
+fn relative_times_decide_story_order() {
+    let root = project(
+        "relative",
+        &[
+            (
+                "scenes/1.md",
+                "---\nwhen: day 10\n---\n@Ann acts-on [[x]]\n",
+            ),
+            (
+                "scenes/2.md",
+                "---\nwhen: 1 week before 1\n---\n@Ann learns [[x]]\n",
+            ),
+        ],
+    );
+    assert!(ids(&root).is_empty());
+}
+
+#[test]
+fn unreadable_tags_and_times_are_reported() {
+    let root = project(
+        "unreadable",
+        &[(
+            "scenes/1.md",
+            "---\nwhen: someday\n---\n\n@Ann knowz [[x]]\n",
+        )],
+    );
+    let project = Project::load(&root).unwrap();
+    let messages: Vec<&str> = project
+        .problems
+        .iter()
+        .map(|p| p.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "line 5: can't read the tag \"@Ann knowz [[x]]\"",
+            "can't work out the time \"someday\"",
+        ]
+    );
+}
+
+#[test]
+fn a_folder_without_a_project_file_is_an_error() {
+    assert!(Project::load(Path::new(env!("CARGO_TARGET_TMPDIR"))).is_err());
+}

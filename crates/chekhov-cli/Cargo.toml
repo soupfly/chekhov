@@ -1,0 +1,13 @@
+[package]
+name = "chekhov-cli"
+description = "Command-line interface for Chekhov"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "chekhov"
+path = "src/main.rs"
+
+[dependencies]
+chekhov-core = { path = "../chekhov-core" }
