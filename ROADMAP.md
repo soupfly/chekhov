@@ -4,6 +4,23 @@
 
 A planning tool for writers that understands **what happens, to whom, when, and who knows it** — not just a corkboard of index cards.
 
+## Where we are now
+
+An early version that works on Linux, built from source.
+
+**Works today**
+- Import a Markdown or plain-text manuscript, or start a new story
+- Write and add scenes, and manage characters, with autosave and backups
+- Warnings for knowledge leaks, impossible journeys, setups that never pay off, and payoffs with no setup, including through flashbacks
+- Dismiss a warning, or bring it back
+
+**Next**
+- A ready-made download
+- Reordering and deleting scenes, chapters, and places in the window
+- Feedback from a few writers (see [Before inviting writers](#before-inviting-writers) and section 8)
+
+---
+
 > Landscape notes below come from general knowledge of the tools (as of mid-2026). Re-check pricing and features before making product claims.
 
 ---
@@ -82,7 +99,7 @@ Gaps **1, 2, 3** — a **knowledge-and-time-aware continuity engine**, wrapped i
 | Decision | Leaning | Notes |
 |---|---|---|
 | Language | **Rust** (decided) | Small, fast, no GC, one static binary; the checker logic (time/knowledge graph) benefits from strong types. See section 5a. |
-| UI | Native `egui`/`eframe` (leaning) vs. tiny local web server + static HTML front end vs. TUI (`ratatui`) | Decide after the CLI exists (Phase 0). Avoid Tauri/webview and Electron-style stacks (RAM and compile cost). |
+| UI | **`egui`/`eframe`** (decided) | A native window: about 90 MB of RAM. Tauri/webview and Electron-style stacks avoided (RAM and compile cost). |
 | Storage | Folder of `.md` (scenes/notes, YAML front matter) + `project.toml` | Must round-trip by hand-editing. TOML/YAML via `serde`; keep comments and key order where possible. |
 | Time model | Story-time as ordered "moments" with optional absolute dates and custom calendars | Needs to work when the writer has *no* dates yet. |
 | Knowledge model | Facts as first-class objects; scenes mark who *learns/reveals/believes* each fact | The core data model — design carefully in Phase 0. Entry method proposed in 5e. |
@@ -287,7 +304,7 @@ Each phase should end in something usable. Checkboxes track progress.
 ### Phase 0 — Foundations
 - [ ] Name checks before going public: domain, trademark search, and existing writing software called Chekhov; claim `chekhov` on crates.io with a placeholder and the GitHub repo or org name
 - [x] `git init`, add `LICENSE-MIT` and `LICENSE-APACHE`
-- [ ] Add `README.md` (including a one-page "how a project is laid out"), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue/PR templates
+- [x] Add `README.md` (including a one-page "how a project is laid out"), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue/PR templates
 - [ ] CI with `fmt`, `clippy`, `test`, and `cargo deny` (licence allowlist)
 - [ ] Publish the repo and this roadmap publicly
 - [ ] Write the data model: Project, Scene, Chapter/Part, Character, Place (with travel times), Item, Fact, Knowledge change, Relationship, Setup/Payoff, Thread, Moment, Idea, Finding
@@ -297,10 +314,11 @@ Each phase should end in something usable. Checkboxes track progress.
 - [ ] Parser/serializer with round-trip tests (hand-edit file → load → save → no diff)
 - [x] Safe saves from the first write: temp file then rename; never overwrite a file that failed to parse
 - [x] `chekhov check` on the demo novel prints findings (even if there is just one check) before any UI work
-- [ ] Spike egui vs. local web vs. TUI for the front end; measure RAM and compile time on this laptop and check accessibility and non-English text input; then pick
+- [x] Pick the front end: `egui`, after measuring RAM and compile time (the web and TUI options were not measured)
 
 ### Phase 1 — Outline core
-- [ ] Create/edit/reorder scenes and chapters
+- [x] Create and edit scenes
+- [ ] Reorder and delete scenes; show chapters in the scene list
 - [x] A basic text box for each scene, so there is somewhere to write and type tags (plain text only; editing the files in another editor also works)
 - [ ] Views: outline list, corkboard, and a simple linear timeline
 - [ ] Scene fields: POV, location, characters present, summary, status, goal/conflict/outcome (all optional)
@@ -308,34 +326,40 @@ Each phase should end in something usable. Checkboxes track progress.
 - [x] Undo/redo; autosave to files
 - [x] Rotating backups and outside-change detection (5f)
 - [ ] Project trash for deleted items (5f)
-- [ ] Keyboard access, dark and light themes, scalable text (5g)
-- [ ] Installable builds and a demo project that opens on first run
+- [x] Dark and light themes
+- [ ] Keyboard access and scalable text (5g)
+- [x] Linux install script that builds from source and adds a menu entry
+- [ ] A demo project that opens on first run
 - [ ] Search across everything
 - [x] Simple manuscript import: split a Markdown or plain-text file into chapters and scenes at headings and scene breaks
 
 ### Phase 2 — Story bible
-- [ ] Characters, places, items with free-form notes and a few useful fields
+- [x] Characters: add and edit them in the window
+- [ ] Places and items in the window
 - [ ] `[[wiki links]]` between notes and scenes, with backlinks
 - [x] Per-character "appears in" derived automatically
 - [ ] Tags and saved filters
 - [ ] Import characters/scenes from Markdown, CSV, and Scrivener `.scriv` (read-only)
 
 ### Phase 3 — Time & knowledge engine *(the wedge)*
-- [ ] Story-time: relative ("3 days after scene X") and absolute dates; custom calendars
-- [ ] Story order vs. reading order, with flashbacks: character knowledge follows story order, reader knowledge follows reading order
+- [x] Story-time: relative ("3 days after scene X") and numbered days
+- [ ] Calendar dates and custom calendars
+- [x] Flashbacks: character knowledge follows story order, not reading order
 - [ ] Per-character timeline lanes showing where each character is
-- [ ] Travel times between places, entered by the writer; no travel warning where none is given
-- [ ] Impossible-schedule checks (two places at once, travel too fast, age mismatch)
-- [ ] **Facts** and **knowledge states**: who learns, knows, suspects, believes, or is lying about each fact, per scene
-- [ ] Fact tags and the "What changes here?" row, with autocomplete (5e)
+- [x] Travel times between places, entered by the writer; no travel warning where none is given
+- [x] Impossible-journey check (travel too fast)
+- [ ] Age mismatches, and two places at once where no travel time is given
+- [x] **Facts** and **knowledge states**: who learns, knows, suspects, believes, or is lying about each fact, per scene
+- [x] Fact tags typed in the scene (5e)
+- [ ] The "What changes here?" row and autocomplete
 - [x] Findings list with dismiss/silence that persists
-- [ ] Reader-knowledge track alongside character-knowledge tracks
-- [ ] Knowledge-leak check ("character acts on a fact they haven't learned yet")
+- [ ] Reader-knowledge track alongside character-knowledge tracks, following reading order
+- [x] Knowledge-leak check ("character acts on a fact they haven't learned yet")
 - [ ] Mystery/reveal view: what the reader knows vs. suspects vs. doesn't know, over time
 
 ### Phase 4 — Setups, payoffs & threads
-- [ ] Mark a scene as planting/paying off a promise, foreshadow, or Chekhov's gun
-- [ ] Orphan report: planted and never paid off; paid off with no plant
+- [x] Mark a scene as planting/paying off a promise, foreshadow, or Chekhov's gun
+- [x] Orphan report: planted and never paid off; paid off with no plant
 - [ ] Plot threads/subplots as colored lanes across scenes; thread health (long gaps, dropped threads)
 - [ ] Multi-POV views, with a toggle between story order and reading order
 
@@ -398,6 +422,14 @@ It needs:
 - From Phase 4: `@plants` / `@pays-off` tags and the unpaid-setup check
 
 If those checks feel like magic, the product has a reason to exist.
+
+### Before inviting writers
+
+- [ ] **A ready-made download** (AppImage or binary on a GitHub release, built by CI), so writers don't need Rust
+- [ ] Reorder and delete scenes, and show chapters (Phase 1)
+- [ ] Add and edit places and their travel times in the window; today the files are made by hand
+- [ ] Try non-English text (accents, Cyrillic, Greek, CJK): display, typing, tags, and names; bundle or load fonts where needed
+- [ ] Check screen-reader support (eframe's `accesskit` feature is currently off)
 
 ### Then: test with real writers
 
