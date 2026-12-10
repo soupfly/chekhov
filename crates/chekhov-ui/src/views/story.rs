@@ -177,11 +177,10 @@ pub fn threads(ui: &mut egui::Ui, story: &Story, actions: &mut Vec<Action>) {
                 for thread in &threads {
                     ui.strong(&thread.name);
                     let fill = color_of(&thread.name, ui.visuals().dark_mode);
-                    for i in 0..project.scenes.len() {
+                    for (i, scene) in project.scenes.iter().enumerate() {
                         if thread.scenes.contains(&i) {
                             let button = egui::Button::new("■").fill(fill);
-                            let title = &project.scenes[i].title;
-                            if ui.add(button).on_hover_text(title).clicked() {
+                            if ui.add(button).on_hover_text(&scene.title).clicked() {
                                 actions.push(Action::OpenScene(i));
                             }
                         } else {
