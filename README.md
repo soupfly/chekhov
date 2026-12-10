@@ -17,6 +17,17 @@ It reports:
 - a journey that is too short
 - a setup that never pays off, or a payoff with no setup
 
+## Install it (Linux)
+
+You need [Rust](https://rustup.rs). Then, from this folder:
+
+```bash
+scripts/install.sh
+```
+
+Chekhov appears in your applications menu. Its start screen lets you create a story,
+open one, or import a `.txt` or `.md` manuscript.
+
 ## Open the window
 
 ```bash

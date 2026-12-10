@@ -1,16 +1,17 @@
 //! The window: scenes on the left, an editor in the middle, findings on the right.
 
 mod editor;
+mod start;
 
 use std::path::PathBuf;
 
 use editor::{Editor, AUTOSAVE_AFTER};
 use eframe::egui::{self, RichText};
+use start::Start;
 
 fn main() -> eframe::Result {
-    let folder = std::env::args_os()
-        .nth(1)
-        .map_or_else(|| PathBuf::from("."), PathBuf::from);
+    // With a folder, open it straight away; without, show the start screen.
+    let folder = std::env::args_os().nth(1).map(PathBuf::from);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([980.0, 620.0]),
         ..Default::default()
@@ -19,18 +20,25 @@ fn main() -> eframe::Result {
         "Chekhov",
         options,
         Box::new(|_| {
-            Ok(Box::new(App {
-                editor: Editor::open(folder),
+            let mut app = App {
+                editor: None,
+                start: Start::new(),
                 characters_tab: false,
                 new_name: String::new(),
                 new_title: String::new(),
-            }))
+            };
+            if let Some(folder) = folder {
+                app.open(folder);
+            }
+            Ok(Box::new(app))
         }),
     )
 }
 
 struct App {
-    editor: Editor,
+    /// The open story, or `None` on the start screen.
+    editor: Option<Editor>,
+    start: Start,
     /// Which list is showing on the left.
     characters_tab: bool,
     /// What has been typed into the "new character" box.
@@ -41,6 +49,8 @@ struct App {
 
 /// Buttons and links are acted on after drawing, once nothing is borrowed.
 enum Action {
+    /// Back to the start screen.
+    Close,
     Select(usize),
     SelectCharacter(String),
     ShowScenes,
@@ -55,9 +65,25 @@ enum Action {
     Dismiss(String, bool),
 }
 
+impl App {
+    fn open(&mut self, folder: PathBuf) {
+        self.start.remember(&folder);
+        self.editor = Some(Editor::open(folder));
+        self.characters_tab = false;
+        self.new_name.clear();
+        self.new_title.clear();
+    }
+}
+
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let editor = &mut self.editor;
+        let Some(editor) = &mut self.editor else {
+            if let Some(folder) = self.start.show(ui) {
+                self.open(folder);
+            }
+            return;
+        };
+        let mut close = false;
         let characters_tab = self.characters_tab;
         let new_name = &mut self.new_name;
         let new_title = &mut self.new_title;
@@ -84,15 +110,23 @@ impl eframe::App for App {
                 if ui.button("Try again").clicked() {
                     action = Some(Action::Refresh);
                 }
+                if ui.button("Back to stories").clicked() {
+                    action = Some(Action::Close);
+                }
             });
-            if action.is_some() {
-                editor.refresh();
+            match action {
+                Some(Action::Close) => self.editor = None,
+                Some(_) => editor.refresh(),
+                None => {}
             }
             return;
         };
 
         egui::Panel::top("title").show(ui, |ui| {
             ui.horizontal(|ui| {
+                if ui.button("Stories").clicked() {
+                    action = Some(Action::Close);
+                }
                 ui.heading(&project.title);
                 if ui.button("Reload").clicked() {
                     action = Some(Action::Refresh);
@@ -286,6 +320,8 @@ impl eframe::App for App {
             editor.typed();
         }
         match action {
+            // Only leave once everything is saved.
+            Some(Action::Close) => close = editor.save(),
             Some(Action::Select(scene)) => {
                 editor.select(scene);
                 // Stay on the character if it couldn't be saved.
@@ -336,6 +372,9 @@ impl eframe::App for App {
         if ui.input(|i| i.viewport().close_requested()) && !editor.save() {
             ui.ctx()
                 .send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        }
+        if close {
+            self.editor = None;
         }
     }
 }
