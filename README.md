@@ -30,6 +30,7 @@ It shows your scenes, an editor and the findings. The first build takes a few mi
 - Old versions are kept in your story's `.chekhov/backups/` folder, up to 20 per scene.
   They are ordinary text files: to get one back, copy its contents into the scene.
 - If another program changes a scene while you're editing it, Chekhov asks which to keep.
+- To add a scene, type a title above the scene list and press **Add**. It goes at the end.
 - The **Characters** tab lists your characters. Type a name and press **Add** to make one.
   Each page shows which scenes they're in, and is where you list what they know before
   the story starts.

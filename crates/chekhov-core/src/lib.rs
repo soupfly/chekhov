@@ -6,6 +6,7 @@ mod dismiss;
 mod import;
 mod load;
 mod save;
+mod scene;
 mod time;
 
 pub use character::add_character;
@@ -14,6 +15,7 @@ pub use dismiss::set_dismissed;
 pub use import::{slug, split, write_project, ImportedScene, Manuscript};
 pub use load::{LoadError, Project};
 pub use save::{SaveError, TextFile};
+pub use scene::add_scene;
 
 /// One scene, as read from `scenes/<id>.md`. The prose itself is not kept.
 #[derive(Debug, Clone)]

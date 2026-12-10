@@ -23,6 +23,7 @@ fn main() -> eframe::Result {
                 editor: Editor::open(folder),
                 characters_tab: false,
                 new_name: String::new(),
+                new_title: String::new(),
             }))
         }),
     )
@@ -34,6 +35,8 @@ struct App {
     characters_tab: bool,
     /// What has been typed into the "new character" box.
     new_name: String,
+    /// What has been typed into the "new scene" box.
+    new_title: String,
 }
 
 /// Buttons and links are acted on after drawing, once nothing is borrowed.
@@ -43,6 +46,7 @@ enum Action {
     ShowScenes,
     ShowCharacters,
     AddCharacter,
+    AddScene,
     Save,
     Refresh,
     KeepMine,
@@ -56,6 +60,7 @@ impl eframe::App for App {
         let editor = &mut self.editor;
         let characters_tab = self.characters_tab;
         let new_name = &mut self.new_name;
+        let new_title = &mut self.new_title;
         let mut action = None;
 
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) {
@@ -141,21 +146,11 @@ impl eframe::App for App {
                 });
                 ui.separator();
                 if characters_tab {
-                    let entered = ui
-                        .horizontal(|ui| {
-                            let field = ui.add(
-                                egui::TextEdit::singleline(new_name)
-                                    .hint_text("New character")
-                                    .desired_width(140.0),
-                            );
-                            let enter =
-                                field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                            ui.button("Add").clicked() || enter
-                        })
-                        .inner;
-                    if entered {
+                    if add_box(ui, new_name, "New character") {
                         action = Some(Action::AddCharacter);
                     }
+                } else if add_box(ui, new_title, "New scene title") {
+                    action = Some(Action::AddScene);
                 }
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     if characters_tab {
@@ -312,6 +307,11 @@ impl eframe::App for App {
                     editor.select_character(&id);
                 }
             }
+            Some(Action::AddScene) => {
+                if editor.add_scene(new_title) {
+                    new_title.clear();
+                }
+            }
             Some(Action::AddCharacter) => {
                 if editor.add_character(new_name) {
                     new_name.clear();
@@ -338,4 +338,18 @@ impl eframe::App for App {
                 .send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
     }
+}
+
+/// A text box with an Add button. True when the writer presses it or Enter.
+fn add_box(ui: &mut egui::Ui, text: &mut String, hint: &str) -> bool {
+    ui.horizontal(|ui| {
+        let field = ui.add(
+            egui::TextEdit::singleline(text)
+                .hint_text(hint)
+                .desired_width(140.0),
+        );
+        let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        ui.button("Add").clicked() || enter
+    })
+    .inner
 }

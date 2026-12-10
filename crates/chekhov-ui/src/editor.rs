@@ -3,7 +3,9 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use chekhov_core::{add_character, check, set_dismissed, Finding, Project, SaveError, TextFile};
+use chekhov_core::{
+    add_character, add_scene, check, set_dismissed, Finding, Project, SaveError, TextFile,
+};
 
 /// Save this long after the last keystroke.
 pub const AUTOSAVE_AFTER: Duration = Duration::from_secs(2);
@@ -99,6 +101,32 @@ impl Editor {
     pub fn select_character(&mut self, id: &str) {
         if self.character.as_deref() != Some(id) && self.save() {
             self.load_character(id.to_string());
+        }
+    }
+
+    /// Creates a scene at the end of the story and opens it. Returns true if
+    /// it was created.
+    pub fn add_scene(&mut self, title: &str) -> bool {
+        if !self.save() {
+            return false;
+        }
+        match add_scene(&self.folder, title) {
+            Ok(id) => {
+                self.error = None;
+                self.recheck();
+                let index = self
+                    .story
+                    .as_ref()
+                    .and_then(|(p, _)| p.scenes.iter().position(|s| s.id == id));
+                if let Some(index) = index {
+                    self.load_scene(index);
+                }
+                true
+            }
+            Err(e) => {
+                self.error = Some(format!("Couldn't add the scene: {e}"));
+                false
+            }
         }
     }
 
@@ -342,6 +370,26 @@ mod tests {
         assert!(!editor.add_character("old tom"));
         assert!(!editor.add_character("  "));
         assert!(!editor.add_character("a [b]"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_new_scene_is_saved_last_and_opened() {
+        let root = story("new-scene");
+        let mut editor = Editor::open(root.clone());
+        editor.text = "Edited.\n".into();
+        assert!(editor.add_scene("The \"Ferry\""));
+
+        assert_eq!(read(&root, "1.md"), "Edited.\n");
+        assert_eq!(editor.selected, 2);
+        assert!(editor.text.contains("present: []"));
+        let (project, findings) = editor.story.as_ref().unwrap();
+        assert_eq!(project.scenes[2].title, "The \"Ferry\"");
+        // The blank fields in a new scene aren't mistakes.
+        assert!(project.problems.is_empty());
+        assert!(findings.is_empty());
+
+        assert!(!editor.add_scene(" "));
         fs::remove_dir_all(root).unwrap();
     }
 
