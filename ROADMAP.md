@@ -305,8 +305,8 @@ Each phase should end in something usable. Checkboxes track progress.
 - [ ] Name checks before going public: domain, trademark search, and existing writing software called Chekhov; claim `chekhov` on crates.io with a placeholder and the GitHub repo or org name
 - [x] `git init`, add `LICENSE-MIT` and `LICENSE-APACHE`
 - [x] Add `README.md` (including a one-page "how a project is laid out"), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue/PR templates
-- [ ] CI with `fmt`, `clippy`, `test`, and `cargo deny` (licence allowlist)
-- [ ] Publish the repo and this roadmap publicly
+- [x] CI with `fmt`, `clippy`, `test`, and `cargo deny` (licence allowlist)
+- [x] Publish the repo and this roadmap publicly
 - [ ] Write the data model: Project, Scene, Chapter/Part, Character, Place (with travel times), Item, Fact, Knowledge change, Relationship, Setup/Payoff, Thread, Moment, Idea, Finding
 - [ ] Try the fact tags (5e) on ten scenes by hand and time it before fixing the file format
 - [x] Define the on-disk format and a sample project folder (a short public-domain-style demo story)
