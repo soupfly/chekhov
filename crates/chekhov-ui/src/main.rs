@@ -31,6 +31,8 @@ enum Action {
     Refresh,
     KeepMine,
     TakeTheirs,
+    /// A finding id, and whether to hide it.
+    Dismiss(String, bool),
 }
 
 impl eframe::App for App {
@@ -104,13 +106,17 @@ impl eframe::App for App {
             }
         });
 
+        let (dismissed, active): (Vec<_>, Vec<_>) = findings
+            .iter()
+            .partition(|f| project.dismissed.contains(&f.id));
+
         egui::Panel::left("scenes")
             .default_size(220.0)
             .show(ui, |ui| {
                 ui.strong("Scenes");
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     for (i, scene) in project.scenes.iter().enumerate() {
-                        let count = findings.iter().filter(|f| f.scene == i).count();
+                        let count = active.iter().filter(|f| f.scene == i).count();
                         let mut label = format!("{}. {}", i + 1, scene.title);
                         if count > 0 {
                             label.push_str(&format!("  (! {count})"));
@@ -125,12 +131,12 @@ impl eframe::App for App {
         egui::Panel::right("findings")
             .default_size(280.0)
             .show(ui, |ui| {
-                ui.strong(format!("Findings ({})", findings.len()));
+                ui.strong(format!("Findings ({})", active.len()));
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    if findings.is_empty() {
+                    if active.is_empty() {
                         ui.label("No continuity problems found.");
                     }
-                    for finding in findings {
+                    for finding in &active {
                         ui.group(|ui| {
                             ui.set_width(ui.available_width());
                             ui.label(
@@ -138,14 +144,35 @@ impl eframe::App for App {
                                     .color(ui.visuals().warn_fg_color),
                             );
                             ui.label(&finding.message);
-                            let link = format!("Go to scene {}", finding.scene + 1);
-                            if ui.link(link).clicked() {
-                                action = Some(Action::Select(finding.scene));
-                            }
+                            ui.horizontal(|ui| {
+                                let link = format!("Go to scene {}", finding.scene + 1);
+                                if ui.link(link).clicked() {
+                                    action = Some(Action::Select(finding.scene));
+                                }
+                                if ui.button("Dismiss").clicked() {
+                                    action = Some(Action::Dismiss(finding.id.clone(), true));
+                                }
+                            });
                         });
                     }
                     for problem in &project.problems {
                         ui.label(format!("{}: {}", problem.file, problem.message));
+                    }
+                    if !dismissed.is_empty() {
+                        ui.separator();
+                        // A fixed id, so it stays open as the count changes.
+                        egui::CollapsingHeader::new(format!("Dismissed ({})", dismissed.len()))
+                            .id_salt("dismissed")
+                            .show(ui, |ui| {
+                                for finding in &dismissed {
+                                    ui.weak(finding.kind.label());
+                                    ui.weak(&finding.message);
+                                    if ui.button("Restore").clicked() {
+                                        action = Some(Action::Dismiss(finding.id.clone(), false));
+                                    }
+                                    ui.add_space(6.0);
+                                }
+                            });
                     }
                 });
             });
@@ -186,6 +213,7 @@ impl eframe::App for App {
             Some(Action::Refresh) => editor.refresh(),
             Some(Action::KeepMine) => editor.keep_mine(),
             Some(Action::TakeTheirs) => editor.take_theirs(),
+            Some(Action::Dismiss(id, hide)) => editor.set_dismissed(&id, hide),
             None => {}
         }
 

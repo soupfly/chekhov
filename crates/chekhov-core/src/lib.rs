@@ -1,12 +1,14 @@
 //! The story model and continuity checks behind Chekhov. No user interface.
 
 mod check;
+mod dismiss;
 mod import;
 mod load;
 mod save;
 mod time;
 
 pub use check::{check, Finding, Kind};
+pub use dismiss::set_dismissed;
 pub use import::{slug, split, write_project, ImportedScene, Manuscript};
 pub use load::{LoadError, Project};
 pub use save::{SaveError, SceneFile};

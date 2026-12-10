@@ -328,7 +328,7 @@ Each phase should end in something usable. Checkboxes track progress.
 - [ ] Impossible-schedule checks (two places at once, travel too fast, age mismatch)
 - [ ] **Facts** and **knowledge states**: who learns, knows, suspects, believes, or is lying about each fact, per scene
 - [ ] Fact tags and the "What changes here?" row, with autocomplete (5e)
-- [ ] Findings list with dismiss/silence that persists
+- [x] Findings list with dismiss/silence that persists
 - [ ] Reader-knowledge track alongside character-knowledge tracks
 - [ ] Knowledge-leak check ("character acts on a fact they haven't learned yet")
 - [ ] Mystery/reveal view: what the reader knows vs. suspects vs. doesn't know, over time

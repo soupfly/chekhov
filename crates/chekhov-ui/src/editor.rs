@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use chekhov_core::{check, Finding, Project, SaveError, SceneFile};
+use chekhov_core::{check, set_dismissed, Finding, Project, SaveError, SceneFile};
 
 /// Save this long after the last keystroke.
 pub const AUTOSAVE_AFTER: Duration = Duration::from_secs(2);
@@ -133,6 +133,14 @@ impl Editor {
         }
     }
 
+    /// Hides a finding for good, or brings it back.
+    pub fn set_dismissed(&mut self, id: &str, dismissed: bool) {
+        match set_dismissed(&self.folder, id, dismissed) {
+            Ok(()) => self.recheck(),
+            Err(e) => self.error = Some(format!("Couldn't save that: {e}")),
+        }
+    }
+
     /// Reads the project again and reruns the checks. On failure the last good
     /// result stays on screen, so a half-typed header doesn't close the editor.
     fn recheck(&mut self) {
@@ -246,6 +254,19 @@ mod tests {
 
         editor.keep_mine();
         assert_eq!(read(&root, "1.md"), "Mine.\n");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_dismissed_finding_stays_dismissed_after_reopening() {
+        let root = story("dismiss");
+        fs::write(root.join("scenes/1.md"), "@plants [[compass]]\n").unwrap();
+        let mut editor = Editor::open(root.clone());
+        editor.set_dismissed("unpaid:compass", true);
+
+        let reopened = Editor::open(root.clone());
+        let project = &reopened.story.as_ref().unwrap().0;
+        assert!(project.dismissed.contains("unpaid:compass"));
         fs::remove_dir_all(root).unwrap();
     }
 

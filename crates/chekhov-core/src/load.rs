@@ -1,11 +1,11 @@
 //! Reading a project folder. Nothing here ever writes to it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{time, Character, Place, Problem, Scene, Tag, Verb};
+use crate::{dismiss, time, Character, Place, Problem, Scene, Tag, Verb};
 
 /// The newest project format this version understands.
 const FORMAT_VERSION: u32 = 1;
@@ -18,6 +18,8 @@ pub struct Project {
     pub characters: Vec<Character>,
     pub places: Vec<Place>,
     pub problems: Vec<Problem>,
+    /// Ids of findings the writer has dismissed.
+    pub dismissed: HashSet<String>,
 }
 
 #[derive(Debug)]
@@ -135,6 +137,7 @@ impl Project {
         }
 
         time::resolve(&mut scenes, &whens, &mut problems);
+        let dismissed = dismiss::read(root).map_err(|e| error(&root.join("dismissed.txt"), e))?;
 
         Ok(Project {
             title,
@@ -142,6 +145,7 @@ impl Project {
             characters,
             places,
             problems,
+            dismissed,
         })
     }
 }

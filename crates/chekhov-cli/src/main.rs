@@ -90,9 +90,16 @@ fn run_check(folder: &Path) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let findings = check(&project);
+    let (dismissed, findings): (Vec<_>, Vec<_>) = check(&project)
+        .into_iter()
+        .partition(|f| project.dismissed.contains(&f.id));
     // A closed pipe (e.g. `| head`) is not worth reporting.
-    let _ = report(&mut io::stdout().lock(), &project, &findings);
+    let _ = report(
+        &mut io::stdout().lock(),
+        &project,
+        &findings,
+        dismissed.len(),
+    );
     if findings.is_empty() && project.problems.is_empty() {
         ExitCode::SUCCESS
     } else {
@@ -104,6 +111,7 @@ fn report(
     out: &mut impl Write,
     project: &Project,
     findings: &[chekhov_core::Finding],
+    dismissed: usize,
 ) -> io::Result<()> {
     writeln!(out, "{} ({} scenes)", project.title, project.scenes.len())?;
 
@@ -121,8 +129,12 @@ fn report(
     }
 
     match findings.len() {
-        0 => writeln!(out, "\nNo continuity problems found."),
-        1 => writeln!(out, "\n1 thing to look at."),
-        n => writeln!(out, "\n{n} things to look at."),
+        0 => writeln!(out, "\nNo continuity problems found.")?,
+        1 => writeln!(out, "\n1 thing to look at.")?,
+        n => writeln!(out, "\n{n} things to look at.")?,
     }
+    if dismissed > 0 {
+        writeln!(out, "({dismissed} dismissed, listed in dismissed.txt.)")?;
+    }
+    Ok(())
 }

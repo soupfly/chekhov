@@ -168,7 +168,7 @@ fn number(path: &Path) -> Option<u128> {
 }
 
 /// Replaces a file's contents in one step.
-fn replace(path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn replace(path: &Path, text: &str) -> io::Result<()> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     // Not ending in .md, so a leftover is never mistaken for a scene.
     let temporary = path.with_file_name(format!(".{name}.{}.tmp", std::process::id()));

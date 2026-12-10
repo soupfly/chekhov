@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chekhov_core::{check, split, write_project, Project};
+use chekhov_core::{check, set_dismissed, split, write_project, Project};
 
 /// Writes a throwaway project and returns its folder.
 fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
@@ -125,4 +125,26 @@ fn an_imported_manuscript_loads_and_is_never_overwritten() {
     assert!(check(&project).is_empty());
 
     assert!(write_project(&manuscript, "My Book", &root).is_err());
+}
+
+#[test]
+fn dismissals_are_remembered_and_can_be_undone() {
+    let root = project(
+        "dismiss",
+        &[("scenes/1.md", "@plants [[a]]\n@plants [[b]]\n")],
+    );
+    let file = root.join("dismissed.txt");
+    fs::write(&file, "# my note\n").unwrap();
+
+    set_dismissed(&root, "unpaid:a", true).unwrap();
+    set_dismissed(&root, "unpaid:a", true).unwrap();
+    let loaded = Project::load(&root).unwrap();
+    assert_eq!(loaded.dismissed.len(), 1);
+    assert!(loaded.dismissed.contains("unpaid:a"));
+    // The checks still see everything; hiding is up to whoever shows them.
+    assert_eq!(check(&loaded).len(), 2);
+
+    set_dismissed(&root, "unpaid:a", false).unwrap();
+    assert!(Project::load(&root).unwrap().dismissed.is_empty());
+    assert_eq!(fs::read_to_string(file).unwrap(), "# my note\n");
 }
