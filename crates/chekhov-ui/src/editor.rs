@@ -4,13 +4,23 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use chekhov_core::{
-    add_character, add_scene, check, set_dismissed, Finding, Project, SaveError, TextFile,
+    add_character, add_scene, check, delete_scene, move_scene, restore_scene, set_dismissed,
+    Direction, Finding, Project, SaveError, TextFile,
 };
 
 /// Save this long after the last keystroke.
 pub const AUTOSAVE_AFTER: Duration = Duration::from_secs(2);
 
+/// A scene that can still be brought back.
+pub struct Deleted {
+    pub title: String,
+    id: String,
+    trashed: PathBuf,
+}
+
 pub struct Editor {
+    /// The most recently deleted scene.
+    pub deleted: Option<Deleted>,
     folder: PathBuf,
     pub story: Option<(Project, Vec<Finding>)>,
     pub selected: usize,
@@ -29,6 +39,7 @@ pub struct Editor {
 impl Editor {
     pub fn open(folder: PathBuf) -> Editor {
         let mut editor = Editor {
+            deleted: None,
             folder,
             story: None,
             selected: 0,
@@ -114,19 +125,95 @@ impl Editor {
             Ok(id) => {
                 self.error = None;
                 self.recheck();
-                let index = self
-                    .story
-                    .as_ref()
-                    .and_then(|(p, _)| p.scenes.iter().position(|s| s.id == id));
-                if let Some(index) = index {
-                    self.load_scene(index);
-                }
+                self.load_scene_by_id(&id);
                 true
             }
             Err(e) => {
                 self.error = Some(format!("Couldn't add the scene: {e}"));
                 false
             }
+        }
+    }
+
+    /// Moves the open scene earlier or later in the story.
+    pub fn move_scene(&mut self, direction: Direction) {
+        let Some(id) = self.open_scene_id() else {
+            return;
+        };
+        if !self.save() {
+            return;
+        }
+        match move_scene(&self.folder, &id, direction) {
+            Ok(()) => {
+                self.recheck();
+                self.load_scene_by_id(&id);
+            }
+            Err(e) => self.error = Some(format!("Couldn't move the scene: {e}")),
+        }
+    }
+
+    /// Puts the open scene in the trash.
+    pub fn delete_scene(&mut self) {
+        let Some(id) = self.open_scene_id() else {
+            return;
+        };
+        let title = self
+            .story
+            .as_ref()
+            .and_then(|(p, _)| p.scenes.get(self.selected))
+            .map_or_else(|| id.clone(), |s| s.title.clone());
+        if !self.save() {
+            return;
+        }
+        match delete_scene(&self.folder, &id) {
+            Ok(trashed) => {
+                self.deleted = Some(Deleted { title, id, trashed });
+                self.error = None;
+                self.recheck();
+                self.load_scene(self.selected);
+            }
+            Err(e) => self.error = Some(format!("Couldn't delete the scene: {e}")),
+        }
+    }
+
+    pub fn undo_delete(&mut self) {
+        if !self.save() {
+            return;
+        }
+        let Some(deleted) = self.deleted.take() else {
+            return;
+        };
+        match restore_scene(&self.folder, &deleted.trashed, &deleted.id) {
+            Ok(()) => {
+                self.error = None;
+                self.recheck();
+                self.load_scene_by_id(&deleted.id);
+            }
+            Err(e) => {
+                self.error = Some(format!(
+                    "Couldn't bring it back: {e}. It's still in {}",
+                    deleted.trashed.display()
+                ));
+            }
+        }
+    }
+
+    /// The id of the scene being edited, if a scene is open.
+    fn open_scene_id(&self) -> Option<String> {
+        if self.character.is_some() || self.file.is_none() {
+            return None;
+        }
+        let (project, _) = self.story.as_ref()?;
+        project.scenes.get(self.selected).map(|s| s.id.clone())
+    }
+
+    fn load_scene_by_id(&mut self, id: &str) {
+        let index = self
+            .story
+            .as_ref()
+            .and_then(|(p, _)| p.scenes.iter().position(|s| s.id == id));
+        if let Some(index) = index {
+            self.load_scene(index);
         }
     }
 
@@ -390,6 +477,55 @@ mod tests {
         assert!(findings.is_empty());
 
         assert!(!editor.add_scene(" "));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    fn order(editor: &Editor) -> Vec<&str> {
+        let project = &editor.story.as_ref().unwrap().0;
+        project.scenes.iter().map(|s| s.id.as_str()).collect()
+    }
+
+    #[test]
+    fn moving_a_scene_keeps_it_open_and_is_remembered() {
+        let root = story("move");
+        let mut editor = Editor::open(root.clone());
+        editor.text = "Edited.\n".into();
+        editor.move_scene(Direction::Down);
+
+        assert_eq!(order(&editor), ["2", "1"]);
+        assert_eq!(editor.selected, 1);
+        assert_eq!(editor.text, "Edited.\n");
+        // Already last: nothing happens.
+        editor.move_scene(Direction::Down);
+        assert_eq!(order(&editor), ["2", "1"]);
+        assert_eq!(order(&Editor::open(root.clone())), ["2", "1"]);
+
+        assert!(editor.add_scene("Three"));
+        assert_eq!(order(&editor), ["2", "1", "3-three"]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_deleted_scene_can_be_brought_back_to_its_place() {
+        let root = story("delete");
+        let mut editor = Editor::open(root.clone());
+        editor.text = "Last words.\n".into();
+        editor.delete_scene();
+        assert_eq!(order(&editor), ["2"]);
+        assert_eq!(editor.text, "Two.\n");
+
+        editor.undo_delete();
+        assert_eq!(order(&editor), ["1", "2"]);
+        assert_eq!(editor.text, "Last words.\n");
+        assert!(editor.deleted.is_none());
+
+        // Deleting everything is fine too.
+        editor.delete_scene();
+        editor.delete_scene();
+        assert!(order(&editor).is_empty());
+        assert!(!editor.has_file());
+        editor.undo_delete();
+        assert_eq!(order(&editor), ["2"]);
         fs::remove_dir_all(root).unwrap();
     }
 

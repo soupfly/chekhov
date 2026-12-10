@@ -77,6 +77,9 @@ Every tag is optional. A story with no tags gets no warnings.
   They are ordinary text files: to get one back, copy its contents into the scene.
 - If another program changes a scene while you're editing it, Chekhov asks which to keep.
 - To add a scene, type a title above the scene list and press **Add**. It goes at the end.
+- **Move up** and **Move down** reorder scenes. **Delete scene** moves it to your story's
+  `.chekhov/trash/` folder; press **Undo** to bring it straight back.
+- Add `chapter: Chapter 2` to a scene's header to group it under that heading in the list.
 - The **Characters** tab lists your characters. Each page shows which scenes they're in,
   and is where you list what they know before the story starts: `knows: [well-key]`.
 - If a finding is fine as it is, press **Dismiss**. You can bring it back under
@@ -116,6 +119,7 @@ travel:
 my-story/
   project.toml        title and format version
   scenes/             one Markdown file per scene, read in file-name order
+  order.txt           your own scene order, once you've moved one
   characters/         one file per character
   places/             one file per place, with travel times
   facts/              optional descriptions of facts

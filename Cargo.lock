@@ -245,18 +245,18 @@ dependencies = [
 
 [[package]]
 name = "chekhov-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chekhov-core",
 ]
 
 [[package]]
 name = "chekhov-core"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "chekhov-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chekhov-core",
  "eframe",

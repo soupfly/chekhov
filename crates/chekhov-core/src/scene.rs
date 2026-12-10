@@ -1,10 +1,11 @@
-//! Adding a scene to the end of a story.
+//! Adding, moving and deleting scenes.
 
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::{slug, Project};
+use crate::{order, slug, Project};
 
 /// Creates a new last scene in `scenes/` and returns its id. Never replaces a file.
 pub fn add_scene(project: &Path, title: &str) -> io::Result<String> {
@@ -27,7 +28,64 @@ pub fn add_scene(project: &Path, title: &str) -> io::Result<String> {
         "---\ntitle: \"{title}\"\npov:\nplace:\nwhen:\npresent: []\n---\n\n"
     )?;
     file.sync_all()?;
+
+    // If the writer has reordered scenes, put this one at the end of their list,
+    // even if a deleted scene once had the same file name.
+    let mut listed = order::read(project)?;
+    if !listed.is_empty() {
+        listed.retain(|other| other != &id);
+        listed.push(id.clone());
+        order::write(project, &listed)?;
+    }
     Ok(id)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Up,
+    Down,
+}
+
+/// Moves a scene one place earlier or later. At either end, nothing happens.
+pub fn move_scene(project: &Path, id: &str, direction: Direction) -> io::Result<()> {
+    let loaded = Project::load(project).map_err(io::Error::other)?;
+    let mut ids: Vec<String> = loaded.scenes.into_iter().map(|s| s.id).collect();
+    let Some(from) = ids.iter().position(|other| other == id) else {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "no such scene"));
+    };
+    let to = match direction {
+        Direction::Up => from.checked_sub(1),
+        Direction::Down => Some(from + 1).filter(|&to| to < ids.len()),
+    };
+    let Some(to) = to else { return Ok(()) };
+    ids.swap(from, to);
+    order::write(project, &ids)
+}
+
+/// Moves a scene into `.chekhov/trash/` and returns where it went.
+pub fn delete_scene(project: &Path, id: &str) -> io::Result<PathBuf> {
+    let trash = project.join(".chekhov").join("trash");
+    fs::create_dir_all(&trash)?;
+    // The time in the name means an earlier deletion is never replaced.
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let trashed = trash.join(format!("{stamp}-{id}.md"));
+    fs::rename(project.join("scenes").join(format!("{id}.md")), &trashed)?;
+    Ok(trashed)
+}
+
+/// Brings a deleted scene back. Never replaces a scene that has taken its name.
+pub fn restore_scene(project: &Path, trashed: &Path, id: &str) -> io::Result<()> {
+    let path = project.join("scenes").join(format!("{id}.md"));
+    if path.exists() {
+        return Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            "another scene now has that file name",
+        ));
+    }
+    fs::rename(trashed, path)
 }
 
 /// A file name that sorts after every existing one, numbered like them if possible.

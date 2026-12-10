@@ -6,16 +6,16 @@ A planning tool for writers that understands **what happens, to whom, when, and 
 
 ## Where we are now
 
-Version 0.1.0 is [available to download](https://github.com/soupfly/chekhov/releases/latest) for Linux.
+Version 0.2.0 is [available to download](https://github.com/soupfly/chekhov/releases/latest) for Linux.
 
 **Works today**
 - Import a Markdown or plain-text manuscript, or start a new story
-- Write and add scenes, and manage characters, with autosave and backups
+- Write, add, reorder and delete scenes, and manage characters, with autosave and backups
 - Warnings for knowledge leaks, impossible journeys, setups that never pay off, and payoffs with no setup, including through flashbacks
 - Dismiss a warning, or bring it back
 
 **Next**
-- Reordering and deleting scenes, chapters, and places in the window
+- Adding places in the window
 - Feedback from a few writers (see [Before inviting writers](#before-inviting-writers) and section 8)
 
 ---
@@ -317,14 +317,14 @@ Each phase should end in something usable. Checkboxes track progress.
 
 ### Phase 1 — Outline core
 - [x] Create and edit scenes
-- [ ] Reorder and delete scenes; show chapters in the scene list
+- [x] Reorder and delete scenes; show chapters in the scene list
 - [x] A basic text box for each scene, so there is somewhere to write and type tags (plain text only; editing the files in another editor also works)
 - [ ] Views: outline list, corkboard, and a simple linear timeline
 - [ ] Scene fields: POV, location, characters present, summary, status, goal/conflict/outcome (all optional)
 - [ ] Quick-capture box and idea parking lot
 - [x] Undo/redo; autosave to files
 - [x] Rotating backups and outside-change detection (5f)
-- [ ] Project trash for deleted items (5f)
+- [x] Project trash for deleted scenes (5f)
 - [x] Dark and light themes
 - [ ] Keyboard access and scalable text (5g)
 - [x] Linux install script that builds from source and adds a menu entry
@@ -425,7 +425,7 @@ If those checks feel like magic, the product has a reason to exist.
 ### Before inviting writers
 
 - [x] **A ready-made download** (AppImage or binary on a GitHub release, built by CI), so writers don't need Rust
-- [ ] Reorder and delete scenes, and show chapters (Phase 1)
+- [x] Reorder and delete scenes, and show chapters (Phase 1)
 - [ ] Add and edit places and their travel times in the window; today the files are made by hand
 - [ ] Try non-English text (accents, Cyrillic, Greek, CJK): display, typing, tags, and names; bundle or load fonts where needed
 - [ ] Check screen-reader support (eframe's `accesskit` feature is currently off)

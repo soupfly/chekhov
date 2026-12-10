@@ -5,7 +5,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{dismiss, time, Character, Place, Problem, Scene, Tag, Verb};
+use crate::{dismiss, order, time, Character, Place, Problem, Scene, Tag, Verb};
 
 /// The newest project format this version understands.
 const FORMAT_VERSION: u32 = 1;
@@ -13,7 +13,7 @@ const FORMAT_VERSION: u32 = 1;
 #[derive(Debug)]
 pub struct Project {
     pub title: String,
-    /// In reading order (sorted by file name).
+    /// In reading order: as listed in `order.txt`, otherwise by file name.
     pub scenes: Vec<Scene>,
     pub characters: Vec<Character>,
     pub places: Vec<Place>,
@@ -95,7 +95,16 @@ impl Project {
 
         let mut scenes = Vec::new();
         let mut whens = Vec::new();
-        for (id, path) in markdown_files(&root.join("scenes"))? {
+        let mut files = markdown_files(&root.join("scenes"))?;
+        let listed = order::read(root).map_err(|e| error(&root.join("order.txt"), e))?;
+        let position: HashMap<&str, usize> = listed
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id.as_str(), i))
+            .collect();
+        // Stable, so unlisted scenes stay in file-name order at the end.
+        files.sort_by_key(|(id, _)| position.get(id.as_str()).copied().unwrap_or(usize::MAX));
+        for (id, path) in files {
             let text = read(&path)?;
             let (header, body) = split_header(&text).map_err(|m| error(&path, m))?;
 
@@ -128,6 +137,7 @@ impl Project {
             whens.push(header.text("when"));
             scenes.push(Scene {
                 title: header.text("title").unwrap_or_else(|| id.clone()),
+                chapter: header.text("chapter"),
                 place: header.text("place"),
                 present,
                 day: 0,

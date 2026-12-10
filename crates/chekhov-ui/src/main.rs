@@ -5,6 +5,7 @@ mod start;
 
 use std::path::PathBuf;
 
+use chekhov_core::Direction;
 use editor::{Editor, AUTOSAVE_AFTER};
 use eframe::egui::{self, RichText};
 use start::Start;
@@ -57,6 +58,9 @@ enum Action {
     ShowCharacters,
     AddCharacter,
     AddScene,
+    Move(Direction),
+    Delete,
+    UndoDelete,
     Save,
     Refresh,
     KeepMine,
@@ -161,6 +165,14 @@ impl eframe::App for App {
             if let Some(error) = &editor.error {
                 ui.colored_label(ui.visuals().warn_fg_color, error);
             }
+            if let Some(deleted) = &editor.deleted {
+                ui.horizontal(|ui| {
+                    ui.label(format!("Deleted \"{}\".", deleted.title));
+                    if ui.button("Undo").clicked() {
+                        action = Some(Action::UndoDelete);
+                    }
+                });
+            }
         });
 
         let (dismissed, active): (Vec<_>, Vec<_>) = findings
@@ -195,7 +207,16 @@ impl eframe::App for App {
                             }
                         }
                     } else {
+                        let mut chapter = None;
                         for (i, scene) in project.scenes.iter().enumerate() {
+                            // A heading wherever the chapter changes.
+                            if scene.chapter != chapter {
+                                chapter.clone_from(&scene.chapter);
+                                if let Some(name) = &chapter {
+                                    ui.add_space(4.0);
+                                    ui.strong(name);
+                                }
+                            }
                             let count = active.iter().filter(|f| f.scene == i).count();
                             let mut label = format!("{}. {}", i + 1, scene.title);
                             if count > 0 {
@@ -275,6 +296,7 @@ impl eframe::App for App {
                 .map(|s| (s.title.as_str(), ("scene", &s.id)))
         };
         let open = open.filter(|_| editor.has_file());
+        let position = (editor.selected, project.scenes.len());
 
         let mut typed = false;
         let text = &mut editor.text;
@@ -288,6 +310,26 @@ impl eframe::App for App {
                 return;
             };
             ui.heading(heading);
+            if !characters_tab {
+                let (index, count) = position;
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(index > 0, egui::Button::new("Move up"))
+                        .clicked()
+                    {
+                        action = Some(Action::Move(Direction::Up));
+                    }
+                    if ui
+                        .add_enabled(index + 1 < count, egui::Button::new("Move down"))
+                        .clicked()
+                    {
+                        action = Some(Action::Move(Direction::Down));
+                    }
+                    if ui.button("Delete scene").clicked() {
+                        action = Some(Action::Delete);
+                    }
+                });
+            }
             if let Some(character) = character {
                 ui.horizontal_wrapped(|ui| {
                     let scenes = project.scenes_with(&character.name);
@@ -342,6 +384,12 @@ impl eframe::App for App {
                 if let (None, Some(id)) = (&editor.character, first) {
                     editor.select_character(&id);
                 }
+            }
+            Some(Action::Move(direction)) => editor.move_scene(direction),
+            Some(Action::Delete) => editor.delete_scene(),
+            Some(Action::UndoDelete) => {
+                editor.undo_delete();
+                self.characters_tab = editor.character.is_some();
             }
             Some(Action::AddScene) => {
                 if editor.add_scene(new_title) {

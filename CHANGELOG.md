@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (2026-12-09)
+
+- Move scenes up and down
+- Delete scenes, with undo
+- Chapter headings in the scene list
+
 ## 0.1.0 (2026-12-09)
 
 First version.
