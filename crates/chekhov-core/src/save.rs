@@ -1,9 +1,9 @@
-//! Editing a scene file without ever losing the writer's work.
+//! Editing a story's text files without ever losing the writer's work.
 //!
 //! - A save goes to a temporary file which then replaces the original, so a
 //!   crash can't leave half a file.
 //! - If something else changed the file since it was opened, nothing is written.
-//! - Earlier versions are kept in `.chekhov/backups/<scene>/`.
+//! - Earlier versions are kept in `.chekhov/backups/`.
 
 use std::fmt;
 use std::fs;
@@ -11,13 +11,13 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// How many old versions of each scene are kept.
+/// How many old versions of each file are kept.
 const BACKUPS_KEPT: usize = 20;
 /// Autosave runs often; this stops it pushing every old version out of the backups.
 const BACKUP_EVERY: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Debug)]
-pub struct SceneFile {
+pub struct TextFile {
     path: PathBuf,
     backups: PathBuf,
     /// What the file held when we last read or wrote it.
@@ -48,15 +48,26 @@ impl From<io::Error> for SaveError {
     }
 }
 
-impl SceneFile {
+impl TextFile {
     /// Opens `scenes/<id>.md` and returns its whole text, header included.
-    pub fn open(project: &Path, id: &str) -> io::Result<(SceneFile, String)> {
+    pub fn scene(project: &Path, id: &str) -> io::Result<(TextFile, String)> {
         let path = project.join("scenes").join(format!("{id}.md"));
+        Self::open(path, project.join(".chekhov").join("backups").join(id))
+    }
+
+    /// Opens `characters/<id>.md` in the same way.
+    pub fn character(project: &Path, id: &str) -> io::Result<(TextFile, String)> {
+        let path = project.join("characters").join(format!("{id}.md"));
+        let backups = project.join(".chekhov").join("backups").join("characters");
+        Self::open(path, backups.join(id))
+    }
+
+    fn open(path: PathBuf, backups: PathBuf) -> io::Result<(TextFile, String)> {
         let text = fs::read_to_string(&path)?;
-        let file = SceneFile {
+        let file = TextFile {
             // Follow a link, so saving updates its target and keeps the link.
             path: fs::canonicalize(path)?,
-            backups: project.join(".chekhov").join("backups").join(id),
+            backups,
             on_disk: text.clone(),
         };
         Ok((file, text))
@@ -192,12 +203,12 @@ mod tests {
     use super::*;
 
     /// A fresh project folder holding one scene that says "first".
-    fn setup(name: &str) -> (PathBuf, SceneFile) {
+    fn setup(name: &str) -> (PathBuf, TextFile) {
         let root = std::env::temp_dir().join(format!("chekhov-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("scenes")).unwrap();
         fs::write(root.join("scenes/a.md"), "first").unwrap();
-        let (file, text) = SceneFile::open(&root, "a").unwrap();
+        let (file, text) = TextFile::scene(&root, "a").unwrap();
         assert_eq!(text, "first");
         (root, file)
     }
@@ -230,7 +241,7 @@ mod tests {
     fn reopening_a_scene_does_not_add_another_backup() {
         let (root, mut file) = setup("reopen");
         file.save("second").unwrap();
-        let (mut again, _) = SceneFile::open(&root, "a").unwrap();
+        let (mut again, _) = TextFile::scene(&root, "a").unwrap();
         again.save("third").unwrap();
         assert_eq!(backups(&root), ["first"]);
 

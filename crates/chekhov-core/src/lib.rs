@@ -1,5 +1,6 @@
 //! The story model and continuity checks behind Chekhov. No user interface.
 
+mod character;
 mod check;
 mod dismiss;
 mod import;
@@ -7,11 +8,12 @@ mod load;
 mod save;
 mod time;
 
+pub use character::add_character;
 pub use check::{check, Finding, Kind};
 pub use dismiss::set_dismissed;
 pub use import::{slug, split, write_project, ImportedScene, Manuscript};
 pub use load::{LoadError, Project};
-pub use save::{SaveError, SceneFile};
+pub use save::{SaveError, TextFile};
 
 /// One scene, as read from `scenes/<id>.md`. The prose itself is not kept.
 #[derive(Debug, Clone)]
@@ -50,6 +52,8 @@ pub enum Verb {
 
 #[derive(Debug, Clone)]
 pub struct Character {
+    /// File name without `.md`.
+    pub id: String,
     pub name: String,
     /// Facts known before the story starts.
     pub knows: Vec<String>,

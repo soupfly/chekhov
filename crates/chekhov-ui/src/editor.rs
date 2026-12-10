@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use chekhov_core::{check, set_dismissed, Finding, Project, SaveError, SceneFile};
+use chekhov_core::{add_character, check, set_dismissed, Finding, Project, SaveError, TextFile};
 
 /// Save this long after the last keystroke.
 pub const AUTOSAVE_AFTER: Duration = Duration::from_secs(2);
@@ -12,11 +12,13 @@ pub struct Editor {
     folder: PathBuf,
     pub story: Option<(Project, Vec<Finding>)>,
     pub selected: usize,
-    /// The open scene. Only this one is held in memory.
-    file: Option<SceneFile>,
+    /// The id of the open character, or `None` when a scene is open.
+    pub character: Option<String>,
+    /// The open file. Only this one is held in memory.
+    file: Option<TextFile>,
     pub text: String,
     typed_at: Option<Instant>,
-    /// Another program changed the open scene while we had unsaved edits.
+    /// Another program changed the open file while we had unsaved edits.
     pub conflict: bool,
     /// Something went wrong that the writer should know about.
     pub error: Option<String>,
@@ -28,6 +30,7 @@ impl Editor {
             folder,
             story: None,
             selected: 0,
+            character: None,
             file: None,
             text: String::new(),
             typed_at: None,
@@ -84,22 +87,52 @@ impl Editor {
         }
     }
 
-    /// Switches scene, saving first. Stays put if the save fails.
+    /// Switches to a scene, saving first. Stays put if the save fails.
     pub fn select(&mut self, scene: usize) {
-        if scene != self.selected && self.save() {
+        let already_open = self.character.is_none() && scene == self.selected;
+        if !already_open && self.save() {
             self.load_scene(scene);
+        }
+    }
+
+    /// Switches to a character, in the same way.
+    pub fn select_character(&mut self, id: &str) {
+        if self.character.as_deref() != Some(id) && self.save() {
+            self.load_character(id.to_string());
+        }
+    }
+
+    /// Creates a character and opens it. Returns true if it was created.
+    pub fn add_character(&mut self, name: &str) -> bool {
+        if !self.save() {
+            return false;
+        }
+        match add_character(&self.folder, name) {
+            Ok(id) => {
+                self.error = None;
+                self.recheck();
+                self.load_character(id);
+                true
+            }
+            Err(e) => {
+                self.error = Some(format!("Couldn't add the character: {e}"));
+                false
+            }
         }
     }
 
     /// Picks up changes made by other programs. Never discards unsaved edits.
     pub fn refresh(&mut self) {
-        let changed = self.file.as_ref().is_some_and(SceneFile::changed_on_disk);
+        let changed = self.file.as_ref().is_some_and(TextFile::changed_on_disk);
         if changed && self.unsaved() {
             self.conflict = true;
             return;
         }
         self.recheck();
-        self.load_scene(self.selected);
+        match self.character.take() {
+            Some(id) => self.load_character(id),
+            None => self.load_scene(self.selected),
+        }
     }
 
     /// Resolves a conflict in favour of what is in the window.
@@ -153,11 +186,28 @@ impl Editor {
         }
     }
 
-    fn load_scene(&mut self, scene: usize) {
+    fn close_file(&mut self) {
         self.file = None;
+        self.character = None;
         self.text.clear();
         self.typed_at = None;
         self.conflict = false;
+    }
+
+    fn load_character(&mut self, id: String) {
+        self.close_file();
+        match TextFile::character(&self.folder, &id) {
+            Ok((file, text)) => {
+                self.file = Some(file);
+                self.text = text;
+                self.character = Some(id);
+            }
+            Err(e) => self.error = Some(format!("Couldn't open this character: {e}")),
+        }
+    }
+
+    fn load_scene(&mut self, scene: usize) {
+        self.close_file();
         let Some((project, _)) = &self.story else {
             return;
         };
@@ -165,7 +215,7 @@ impl Editor {
         let Some(scene) = project.scenes.get(self.selected) else {
             return;
         };
-        match SceneFile::open(&self.folder, &scene.id) {
+        match TextFile::scene(&self.folder, &scene.id) {
             Ok((file, text)) => {
                 self.file = Some(file);
                 self.text = text;
@@ -174,7 +224,7 @@ impl Editor {
         }
     }
 
-    pub fn has_scene(&self) -> bool {
+    pub fn has_file(&self) -> bool {
         self.file.is_some()
     }
 }
@@ -271,13 +321,38 @@ mod tests {
     }
 
     #[test]
+    fn adding_and_editing_a_character() {
+        let root = story("character");
+        let mut editor = Editor::open(root.clone());
+        editor.text = "@Old Tom acts-on [[key]]\n".replace("Old Tom", "[[Old Tom]]");
+        assert!(editor.add_character("Old Tom"));
+        assert_eq!(editor.character.as_deref(), Some("old-tom"));
+        // The scene was saved on the way, so the leak shows.
+        assert_eq!(read(&root, "1.md"), "@[[Old Tom]] acts-on [[key]]\n");
+        assert_eq!(findings(&editor), 1);
+
+        // Saying he already knew clears it.
+        editor.text = editor.text.replace("knows: []", "knows: [key]");
+        editor.select(0);
+        assert_eq!(editor.character, None);
+        assert_eq!(findings(&editor), 0);
+        let project = &editor.story.as_ref().unwrap().0;
+        assert_eq!(project.scenes_with("old tom"), [0]);
+
+        assert!(!editor.add_character("old tom"));
+        assert!(!editor.add_character("  "));
+        assert!(!editor.add_character("a [b]"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn a_broken_header_keeps_the_editor_open() {
         let root = story("broken");
         let mut editor = Editor::open(root.clone());
         editor.text = "---\ntitle: unfinished\n".into();
         assert!(editor.save());
         assert!(editor.error.is_some());
-        assert!(editor.has_scene());
+        assert!(editor.has_file());
         assert!(editor.story.is_some());
         fs::remove_dir_all(root).unwrap();
     }

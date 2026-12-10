@@ -30,6 +30,9 @@ It shows your scenes, an editor and the findings. The first build takes a few mi
 - Old versions are kept in your story's `.chekhov/backups/` folder, up to 20 per scene.
   They are ordinary text files: to get one back, copy its contents into the scene.
 - If another program changes a scene while you're editing it, Chekhov asks which to keep.
+- The **Characters** tab lists your characters. Type a name and press **Add** to make one.
+  Each page shows which scenes they're in, and is where you list what they know before
+  the story starts.
 - If a finding is fine as it is, press **Dismiss**. It stays hidden, and you can bring it back
   under **Dismissed**. The list is saved in your story's `dismissed.txt`.
 

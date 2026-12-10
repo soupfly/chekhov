@@ -18,15 +18,31 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "Chekhov",
         options,
-        Box::new(|_| Ok(Box::new(App(Editor::open(folder))))),
+        Box::new(|_| {
+            Ok(Box::new(App {
+                editor: Editor::open(folder),
+                characters_tab: false,
+                new_name: String::new(),
+            }))
+        }),
     )
 }
 
-struct App(Editor);
+struct App {
+    editor: Editor,
+    /// Which list is showing on the left.
+    characters_tab: bool,
+    /// What has been typed into the "new character" box.
+    new_name: String,
+}
 
 /// Buttons and links are acted on after drawing, once nothing is borrowed.
 enum Action {
     Select(usize),
+    SelectCharacter(String),
+    ShowScenes,
+    ShowCharacters,
+    AddCharacter,
     Save,
     Refresh,
     KeepMine,
@@ -37,7 +53,9 @@ enum Action {
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let editor = &mut self.0;
+        let editor = &mut self.editor;
+        let characters_tab = self.characters_tab;
+        let new_name = &mut self.new_name;
         let mut action = None;
 
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) {
@@ -89,7 +107,7 @@ impl eframe::App for App {
             if editor.conflict {
                 ui.colored_label(
                     ui.visuals().warn_fg_color,
-                    "Another program changed this scene while you were editing it.",
+                    "Another program changed this file while you were editing it.",
                 );
                 ui.horizontal(|ui| {
                     if ui.button("Keep mine").clicked() {
@@ -113,16 +131,51 @@ impl eframe::App for App {
         egui::Panel::left("scenes")
             .default_size(220.0)
             .show(ui, |ui| {
-                ui.strong("Scenes");
+                ui.horizontal(|ui| {
+                    if ui.selectable_label(!characters_tab, "Scenes").clicked() {
+                        action = Some(Action::ShowScenes);
+                    }
+                    if ui.selectable_label(characters_tab, "Characters").clicked() {
+                        action = Some(Action::ShowCharacters);
+                    }
+                });
+                ui.separator();
+                if characters_tab {
+                    let entered = ui
+                        .horizontal(|ui| {
+                            let field = ui.add(
+                                egui::TextEdit::singleline(new_name)
+                                    .hint_text("New character")
+                                    .desired_width(140.0),
+                            );
+                            let enter =
+                                field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            ui.button("Add").clicked() || enter
+                        })
+                        .inner;
+                    if entered {
+                        action = Some(Action::AddCharacter);
+                    }
+                }
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    for (i, scene) in project.scenes.iter().enumerate() {
-                        let count = active.iter().filter(|f| f.scene == i).count();
-                        let mut label = format!("{}. {}", i + 1, scene.title);
-                        if count > 0 {
-                            label.push_str(&format!("  (! {count})"));
+                    if characters_tab {
+                        for character in &project.characters {
+                            let open = editor.character.as_ref() == Some(&character.id);
+                            if ui.selectable_label(open, &character.name).clicked() {
+                                action = Some(Action::SelectCharacter(character.id.clone()));
+                            }
                         }
-                        if ui.selectable_label(i == editor.selected, label).clicked() {
-                            action = Some(Action::Select(i));
+                    } else {
+                        for (i, scene) in project.scenes.iter().enumerate() {
+                            let count = active.iter().filter(|f| f.scene == i).count();
+                            let mut label = format!("{}. {}", i + 1, scene.title);
+                            if count > 0 {
+                                label.push_str(&format!("  (! {count})"));
+                            }
+                            let open = editor.character.is_none() && i == editor.selected;
+                            if ui.selectable_label(open, label).clicked() {
+                                action = Some(Action::Select(i));
+                            }
                         }
                     }
                 });
@@ -177,36 +230,93 @@ impl eframe::App for App {
                 });
             });
 
-        let scene = project.scenes.get(editor.selected);
+        let character = editor
+            .character
+            .as_ref()
+            .and_then(|id| project.characters.iter().find(|c| &c.id == id));
+        // The file being edited: a name for the heading, and a key that gives
+        // each file its own scroll position and undo history.
+        let open = if characters_tab {
+            character.map(|c| (c.name.as_str(), ("character", &c.id)))
+        } else {
+            project
+                .scenes
+                .get(editor.selected)
+                .filter(|_| editor.character.is_none())
+                .map(|s| (s.title.as_str(), ("scene", &s.id)))
+        };
+        let open = open.filter(|_| editor.has_file());
+
         let mut typed = false;
-        let has_scene = editor.has_scene();
         let text = &mut editor.text;
         egui::CentralPanel::default().show(ui, |ui| {
-            let Some(scene) = scene.filter(|_| has_scene) else {
-                ui.label("There's no scene to edit.");
+            let Some((heading, key)) = open else {
+                ui.label(if characters_tab {
+                    "Pick a character on the left, or add one."
+                } else {
+                    "There's no scene to edit."
+                });
                 return;
             };
-            ui.heading(&scene.title);
-            ui.separator();
-            // Each scene gets its own scroll position and undo history.
-            egui::ScrollArea::vertical()
-                .id_salt(&scene.id)
-                .show(ui, |ui| {
-                    let response = ui.add(
-                        egui::TextEdit::multiline(text)
-                            .id_salt(&scene.id)
-                            .desired_width(f32::INFINITY)
-                            .desired_rows(28),
-                    );
-                    typed = response.changed();
+            ui.heading(heading);
+            if let Some(character) = character {
+                ui.horizontal_wrapped(|ui| {
+                    let scenes = project.scenes_with(&character.name);
+                    ui.label(if scenes.is_empty() {
+                        "Not in any scene yet."
+                    } else {
+                        "In scenes:"
+                    });
+                    for i in scenes {
+                        if ui.link((i + 1).to_string()).clicked() {
+                            action = Some(Action::Select(i));
+                        }
+                    }
                 });
+                ui.weak("List what they know before the story starts after \"knows:\".");
+            }
+            ui.separator();
+            egui::ScrollArea::vertical().id_salt(key).show(ui, |ui| {
+                let response = ui.add(
+                    egui::TextEdit::multiline(text)
+                        .id_salt(key)
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(24),
+                );
+                typed = response.changed();
+            });
         });
 
         if typed {
             editor.typed();
         }
         match action {
-            Some(Action::Select(scene)) => editor.select(scene),
+            Some(Action::Select(scene)) => {
+                editor.select(scene);
+                // Stay on the character if it couldn't be saved.
+                self.characters_tab = editor.character.is_some();
+            }
+            Some(Action::SelectCharacter(id)) => editor.select_character(&id),
+            Some(Action::ShowScenes) => {
+                editor.select(editor.selected);
+                self.characters_tab = editor.character.is_some();
+            }
+            Some(Action::ShowCharacters) => {
+                self.characters_tab = true;
+                let first = editor
+                    .story
+                    .as_ref()
+                    .and_then(|(p, _)| p.characters.first())
+                    .map(|c| c.id.clone());
+                if let (None, Some(id)) = (&editor.character, first) {
+                    editor.select_character(&id);
+                }
+            }
+            Some(Action::AddCharacter) => {
+                if editor.add_character(new_name) {
+                    new_name.clear();
+                }
+            }
             Some(Action::Save) => {
                 editor.save();
             }

@@ -70,7 +70,8 @@ impl Project {
             let text = read(&path)?;
             let (header, _) = split_header(&text).map_err(|m| error(&path, m))?;
             characters.push(Character {
-                name: header.text("name").unwrap_or(id),
+                name: header.text("name").unwrap_or_else(|| id.clone()),
+                id,
                 knows: header.list("knows"),
             });
         }

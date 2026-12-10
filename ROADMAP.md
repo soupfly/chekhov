@@ -316,7 +316,7 @@ Each phase should end in something usable. Checkboxes track progress.
 ### Phase 2 — Story bible
 - [ ] Characters, places, items with free-form notes and a few useful fields
 - [ ] `[[wiki links]]` between notes and scenes, with backlinks
-- [ ] Per-character "appears in" derived automatically
+- [x] Per-character "appears in" derived automatically
 - [ ] Tags and saved filters
 - [ ] Import characters/scenes from Markdown, CSV, and Scrivener `.scriv` (read-only)
 
