@@ -307,7 +307,7 @@ Each phase should end in something usable. Checkboxes track progress.
 - [ ] Keyboard access, dark and light themes, scalable text (5g)
 - [ ] Installable builds and a demo project that opens on first run
 - [ ] Search across everything
-- [ ] Simple manuscript import: split a Markdown or plain-text file into chapters and scenes at headings and scene breaks
+- [x] Simple manuscript import: split a Markdown or plain-text file into chapters and scenes at headings and scene breaks
 
 ### Phase 2 — Story bible
 - [ ] Characters, places, items with free-form notes and a few useful fields

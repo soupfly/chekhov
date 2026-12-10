@@ -1,10 +1,12 @@
 //! The story model and continuity checks behind Chekhov. No user interface.
 
 mod check;
+mod import;
 mod load;
 mod time;
 
 pub use check::{check, Finding, Kind};
+pub use import::{slug, split, write_project, ImportedScene, Manuscript};
 pub use load::{LoadError, Project};
 
 /// One scene, as read from `scenes/<id>.md`. The prose itself is not kept.

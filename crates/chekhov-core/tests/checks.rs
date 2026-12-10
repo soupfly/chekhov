@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chekhov_core::{check, Project};
+use chekhov_core::{check, split, write_project, Project};
 
 /// Writes a throwaway project and returns its folder.
 fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
@@ -105,4 +105,24 @@ fn unreadable_tags_and_times_are_reported() {
 #[test]
 fn a_folder_without_a_project_file_is_an_error() {
     assert!(Project::load(Path::new(env!("CARGO_TARGET_TMPDIR"))).is_err());
+}
+
+#[test]
+fn an_imported_manuscript_loads_and_is_never_overwritten() {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("imported");
+    let _ = fs::remove_dir_all(&root);
+    let manuscript = split("## The \"Ferry\": night\n\nA.\n\n***\n\nB.\n");
+
+    write_project(&manuscript, "My Book", &root).unwrap();
+    let project = Project::load(&root).unwrap();
+    assert_eq!(project.title, "My Book");
+    let titles: Vec<&str> = project.scenes.iter().map(|s| s.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        ["The \"Ferry\": night", "The \"Ferry\": night, part 2"]
+    );
+    assert!(project.problems.is_empty());
+    assert!(check(&project).is_empty());
+
+    assert!(write_project(&manuscript, "My Book", &root).is_err());
 }

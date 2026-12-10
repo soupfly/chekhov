@@ -1,13 +1,14 @@
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use chekhov_core::{check, Project};
+use chekhov_core::{check, slug, split, write_project, Project};
 
 const USAGE: &str = "Chekhov: a story planner that checks your continuity
 
 Usage:
-  chekhov check [FOLDER]   Check a story (default: the current folder)
+  chekhov check [FOLDER]         Check a story (default: the current folder)
+  chekhov import FILE [FOLDER]   Split a .md or .txt manuscript into a new story
   chekhov --version
   chekhov --help
 ";
@@ -18,6 +19,8 @@ fn main() -> ExitCode {
     match args.as_slice() {
         ["check"] => run_check(Path::new(".")),
         ["check", folder] => run_check(Path::new(folder)),
+        ["import", file] => run_import(Path::new(file), None),
+        ["import", file, folder] => run_import(Path::new(file), Some(Path::new(folder))),
         ["--version" | "-V"] => {
             println!("chekhov {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -31,6 +34,51 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// Reads the manuscript and writes a new project; the original is not changed.
+fn run_import(file: &Path, folder: Option<&Path>) -> ExitCode {
+    let source = match std::fs::read_to_string(file) {
+        Ok(source) => source,
+        Err(e) => {
+            let hint = if e.kind() == io::ErrorKind::InvalidData {
+                "not a text file. Save it as plain text (UTF-8) or Markdown first".to_string()
+            } else {
+                e.to_string()
+            };
+            eprintln!("chekhov: {}: {hint}", file.display());
+            return ExitCode::from(2);
+        }
+    };
+    let manuscript = split(&source);
+    if manuscript.scenes.is_empty() {
+        eprintln!("chekhov: {}: there's no text to import", file.display());
+        return ExitCode::from(2);
+    }
+
+    let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("story");
+    let title = manuscript.title.clone().unwrap_or_else(|| stem.to_string());
+    // By default the new folder goes in the current one, named after the story.
+    let folder = folder.map_or_else(|| PathBuf::from(slug(&title)), Path::to_path_buf);
+
+    if let Err(e) = write_project(&manuscript, &title, &folder) {
+        eprintln!("chekhov: {}: {e}", folder.display());
+        return ExitCode::from(2);
+    }
+
+    println!(
+        "Imported \"{title}\" into {} ({} scenes):",
+        folder.display(),
+        manuscript.scenes.len()
+    );
+    let mut out = io::stdout().lock();
+    for (i, scene) in manuscript.scenes.iter().enumerate() {
+        let words = scene.text.split_whitespace().count();
+        if writeln!(out, "  {:>3}. {} ({words} words)", i + 1, scene.title).is_err() {
+            break;
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 /// Exit code 0: nothing found. 1: something to look at. 2: couldn't read the story.

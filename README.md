@@ -3,7 +3,7 @@
 A story planner for writers that tracks **what happens, to whom, when, and who knows it**.
 Named for Chekhov's gun: every setup should pay off.
 
-Early days: there is one command, and it only reads your files.
+Early days: there are two commands, one to bring in a manuscript and one to check it.
 
 ## Try it
 
@@ -16,6 +16,21 @@ It reports:
 - a character acting on something they haven't learned yet
 - a journey that is too short
 - a setup that never pays off, or a payoff with no setup
+
+## Bring in your own story
+
+```bash
+cargo run -- import my-novel.md my-story
+```
+
+This splits a Markdown or plain-text file into one file per scene, in a new folder.
+A new scene starts at each heading (`## The ferry`, or a line like `Chapter 3`) and at
+each scene break (`***`, `* * *` or `#` alone on a line). Your original file is not changed,
+and Chekhov won't import into a folder that already has something in it.
+
+Word and LibreOffice files need saving as plain text first.
+
+Then add tags to the scenes and run `cargo run -- check my-story`.
 
 ## How a project is laid out
 
