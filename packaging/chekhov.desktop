@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Chekhov
+Comment=A story planner that checks your continuity
+Exec=chekhov-ui
+Icon=chekhov
+Terminal=false
+Categories=Office;

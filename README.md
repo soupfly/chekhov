@@ -17,7 +17,15 @@ in plain text files that you own.
 **This is an early version**, and we're looking for writers to try it.
 [Tell us how it goes.](../../issues/new/choose) Keep your own copy of anything important.
 
-## Install (Linux)
+## Download (Linux)
+
+1. Get the `.AppImage` file from the [latest release](https://github.com/soupfly/chekhov/releases/latest).
+2. Right-click it, choose **Properties**, and allow it to run as a program.
+3. Double-click it.
+
+macOS and Windows haven't been tried yet.
+
+## Or build it yourself
 
 You need [Rust](https://rustup.rs) and git. Download this repository, then from its folder:
 
@@ -26,8 +34,6 @@ scripts/install.sh
 ```
 
 The first build takes a few minutes. Then open **Chekhov** from your applications menu.
-
-macOS and Windows haven't been tried yet.
 
 ## Your first story
 
