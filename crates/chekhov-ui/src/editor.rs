@@ -1,0 +1,263 @@
+//! What the window is doing, kept apart from how it is drawn.
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use chekhov_core::{check, Finding, Project, SaveError, SceneFile};
+
+/// Save this long after the last keystroke.
+pub const AUTOSAVE_AFTER: Duration = Duration::from_secs(2);
+
+pub struct Editor {
+    folder: PathBuf,
+    pub story: Option<(Project, Vec<Finding>)>,
+    pub selected: usize,
+    /// The open scene. Only this one is held in memory.
+    file: Option<SceneFile>,
+    pub text: String,
+    typed_at: Option<Instant>,
+    /// Another program changed the open scene while we had unsaved edits.
+    pub conflict: bool,
+    /// Something went wrong that the writer should know about.
+    pub error: Option<String>,
+}
+
+impl Editor {
+    pub fn open(folder: PathBuf) -> Editor {
+        let mut editor = Editor {
+            folder,
+            story: None,
+            selected: 0,
+            file: None,
+            text: String::new(),
+            typed_at: None,
+            conflict: false,
+            error: None,
+        };
+        editor.recheck();
+        editor.load_scene(0);
+        editor
+    }
+
+    pub fn unsaved(&self) -> bool {
+        self.file.as_ref().is_some_and(|f| f.is_unsaved(&self.text))
+    }
+
+    /// Call after the writer changes the text.
+    pub fn typed(&mut self) {
+        self.typed_at = Some(Instant::now());
+    }
+
+    /// Saves if the writer has paused for long enough.
+    pub fn autosave(&mut self) {
+        if self.typed_at.is_some_and(|t| t.elapsed() >= AUTOSAVE_AFTER) {
+            self.save();
+        }
+    }
+
+    /// Returns false if there are edits that could not be saved.
+    pub fn save(&mut self) -> bool {
+        self.typed_at = None;
+        if !self.unsaved() {
+            return true;
+        }
+        if self.conflict {
+            return false;
+        }
+        let Some(file) = &mut self.file else {
+            return true;
+        };
+        match file.save(&self.text) {
+            Ok(()) => {
+                self.error = None;
+                self.recheck();
+                true
+            }
+            Err(SaveError::ChangedOnDisk) => {
+                self.conflict = true;
+                false
+            }
+            Err(e) => {
+                self.error = Some(format!("Couldn't save: {e}"));
+                false
+            }
+        }
+    }
+
+    /// Switches scene, saving first. Stays put if the save fails.
+    pub fn select(&mut self, scene: usize) {
+        if scene != self.selected && self.save() {
+            self.load_scene(scene);
+        }
+    }
+
+    /// Picks up changes made by other programs. Never discards unsaved edits.
+    pub fn refresh(&mut self) {
+        let changed = self.file.as_ref().is_some_and(SceneFile::changed_on_disk);
+        if changed && self.unsaved() {
+            self.conflict = true;
+            return;
+        }
+        self.recheck();
+        self.load_scene(self.selected);
+    }
+
+    /// Resolves a conflict in favour of what is in the window.
+    pub fn keep_mine(&mut self) {
+        let Some(file) = &mut self.file else { return };
+        match file.overwrite(&self.text) {
+            Ok(()) => {
+                self.conflict = false;
+                self.error = None;
+                self.recheck();
+            }
+            Err(e) => self.error = Some(format!("Couldn't save: {e}")),
+        }
+    }
+
+    /// Resolves a conflict in favour of the file, keeping our text in the backups.
+    pub fn take_theirs(&mut self) {
+        let Some(file) = &mut self.file else { return };
+        let result = file.keep_copy(&self.text).and_then(|copy| {
+            let theirs = file.reload()?;
+            Ok((copy, theirs))
+        });
+        match result {
+            Ok((copy, theirs)) => {
+                self.text = theirs;
+                self.conflict = false;
+                self.error = Some(format!("Your version was kept in {}", copy.display()));
+                self.recheck();
+            }
+            Err(e) => self.error = Some(format!("Couldn't load the other version: {e}")),
+        }
+    }
+
+    /// Reads the project again and reruns the checks. On failure the last good
+    /// result stays on screen, so a half-typed header doesn't close the editor.
+    fn recheck(&mut self) {
+        match Project::load(&self.folder) {
+            Ok(project) => {
+                let findings = check(&project);
+                self.story = Some((project, findings));
+            }
+            Err(e) => self.error = Some(e.to_string()),
+        }
+    }
+
+    fn load_scene(&mut self, scene: usize) {
+        self.file = None;
+        self.text.clear();
+        self.typed_at = None;
+        self.conflict = false;
+        let Some((project, _)) = &self.story else {
+            return;
+        };
+        self.selected = scene.min(project.scenes.len().saturating_sub(1));
+        let Some(scene) = project.scenes.get(self.selected) else {
+            return;
+        };
+        match SceneFile::open(&self.folder, &scene.id) {
+            Ok((file, text)) => {
+                self.file = Some(file);
+                self.text = text;
+            }
+            Err(e) => self.error = Some(format!("Couldn't open this scene: {e}")),
+        }
+    }
+
+    pub fn has_scene(&self) -> bool {
+        self.file.is_some()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::Path;
+
+    fn story(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("chekhov-ui-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("scenes")).unwrap();
+        fs::write(root.join("project.toml"), "format_version = 1\n").unwrap();
+        fs::write(root.join("scenes/1.md"), "One.\n").unwrap();
+        fs::write(root.join("scenes/2.md"), "Two.\n").unwrap();
+        root
+    }
+
+    fn read(root: &Path, scene: &str) -> String {
+        fs::read_to_string(root.join("scenes").join(scene)).unwrap()
+    }
+
+    fn findings(editor: &Editor) -> usize {
+        editor.story.as_ref().unwrap().1.len()
+    }
+
+    #[test]
+    fn switching_scenes_saves_and_updates_the_findings() {
+        let root = story("switch");
+        let mut editor = Editor::open(root.clone());
+        assert_eq!(findings(&editor), 0);
+
+        editor.text.push_str("@plants [[compass]]\n");
+        editor.typed();
+        editor.select(1);
+
+        assert_eq!(read(&root, "1.md"), "One.\n@plants [[compass]]\n");
+        assert_eq!(editor.text, "Two.\n");
+        assert_eq!(findings(&editor), 1);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_conflict_blocks_switching_until_the_writer_chooses() {
+        let root = story("choose");
+        let mut editor = Editor::open(root.clone());
+        editor.text = "Mine.\n".into();
+        fs::write(root.join("scenes/1.md"), "Theirs.\n").unwrap();
+
+        editor.select(1);
+        assert!(editor.conflict);
+        assert_eq!(editor.selected, 0);
+        assert_eq!(editor.text, "Mine.\n");
+        assert_eq!(read(&root, "1.md"), "Theirs.\n");
+
+        editor.take_theirs();
+        assert_eq!(editor.text, "Theirs.\n");
+        assert!(!editor.unsaved());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn refresh_picks_up_outside_edits_but_not_over_unsaved_ones() {
+        let root = story("refresh");
+        let mut editor = Editor::open(root.clone());
+        fs::write(root.join("scenes/1.md"), "Changed.\n").unwrap();
+        editor.refresh();
+        assert_eq!(editor.text, "Changed.\n");
+
+        editor.text = "Mine.\n".into();
+        fs::write(root.join("scenes/1.md"), "Changed again.\n").unwrap();
+        editor.refresh();
+        assert!(editor.conflict);
+        assert_eq!(editor.text, "Mine.\n");
+
+        editor.keep_mine();
+        assert_eq!(read(&root, "1.md"), "Mine.\n");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_broken_header_keeps_the_editor_open() {
+        let root = story("broken");
+        let mut editor = Editor::open(root.clone());
+        editor.text = "---\ntitle: unfinished\n".into();
+        assert!(editor.save());
+        assert!(editor.error.is_some());
+        assert!(editor.has_scene());
+        assert!(editor.story.is_some());
+        fs::remove_dir_all(root).unwrap();
+    }
+}

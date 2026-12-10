@@ -3,11 +3,13 @@
 mod check;
 mod import;
 mod load;
+mod save;
 mod time;
 
 pub use check::{check, Finding, Kind};
 pub use import::{slug, split, write_project, ImportedScene, Manuscript};
 pub use load::{LoadError, Project};
+pub use save::{SaveError, SceneFile};
 
 /// One scene, as read from `scenes/<id>.md`. The prose itself is not kept.
 #[derive(Debug, Clone)]

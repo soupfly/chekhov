@@ -295,18 +295,19 @@ Each phase should end in something usable. Checkboxes track progress.
 - [x] Define the on-disk format and a sample project folder (a short public-domain-style demo story)
 - [x] `cargo new` workspace with `chekhov-core` and `chekhov-cli`; set up the low-RAM build profile and `cargo check` loop
 - [ ] Parser/serializer with round-trip tests (hand-edit file → load → save → no diff)
-- [ ] Safe saves from the first write: temp file then rename; never overwrite a file that failed to parse
+- [x] Safe saves from the first write: temp file then rename; never overwrite a file that failed to parse
 - [x] `chekhov check` on the demo novel prints findings (even if there is just one check) before any UI work
 - [ ] Spike egui vs. local web vs. TUI for the front end; measure RAM and compile time on this laptop and check accessibility and non-English text input; then pick
 
 ### Phase 1 — Outline core
 - [ ] Create/edit/reorder scenes and chapters
-- [ ] A basic text box for each scene, so there is somewhere to write and type tags (plain text only; editing the files in another editor also works)
+- [x] A basic text box for each scene, so there is somewhere to write and type tags (plain text only; editing the files in another editor also works)
 - [ ] Views: outline list, corkboard, and a simple linear timeline
 - [ ] Scene fields: POV, location, characters present, summary, status, goal/conflict/outcome (all optional)
 - [ ] Quick-capture box and idea parking lot
-- [ ] Undo/redo; autosave to files
-- [ ] Rotating backups, outside-change detection, and project trash (5f)
+- [x] Undo/redo; autosave to files
+- [x] Rotating backups and outside-change detection (5f)
+- [ ] Project trash for deleted items (5f)
 - [ ] Keyboard access, dark and light themes, scalable text (5g)
 - [ ] Installable builds and a demo project that opens on first run
 - [ ] Search across everything

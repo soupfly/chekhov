@@ -3,7 +3,7 @@
 A story planner for writers that tracks **what happens, to whom, when, and who knows it**.
 Named for Chekhov's gun: every setup should pay off.
 
-Early days: there are two commands, one to bring in a manuscript and one to check it.
+Early days: you can bring in a manuscript, edit its scenes in a window, and check it.
 
 ## Try it
 
@@ -23,8 +23,13 @@ It reports:
 cargo run --release -p chekhov-ui -- examples/demo-novel
 ```
 
-It shows your scenes, their text and the findings. It can't edit yet.
-The first build takes a few minutes.
+It shows your scenes, an editor and the findings. The first build takes a few minutes.
+
+- Your work saves two seconds after you stop typing, when you switch scenes, and when you
+  close the window. Ctrl+S saves at once, and Ctrl+Z undoes.
+- Old versions are kept in your story's `.chekhov/backups/` folder, up to 20 per scene.
+  They are ordinary text files: to get one back, copy its contents into the scene.
+- If another program changes a scene while you're editing it, Chekhov asks which to keep.
 
 ## Bring in your own story
 

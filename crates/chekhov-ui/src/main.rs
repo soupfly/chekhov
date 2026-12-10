@@ -1,10 +1,10 @@
-//! A read-only first window: scenes on the left, the selected scene in the
-//! middle, findings on the right.
+//! The window: scenes on the left, an editor in the middle, findings on the right.
 
-use std::fs;
+mod editor;
+
 use std::path::PathBuf;
 
-use chekhov_core::{check, Finding, Project};
+use editor::{Editor, AUTOSAVE_AFTER};
 use eframe::egui::{self, RichText};
 
 fn main() -> eframe::Result {
@@ -18,162 +18,186 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "Chekhov",
         options,
-        Box::new(|_| Ok(Box::new(App::open(folder)))),
+        Box::new(|_| Ok(Box::new(App(Editor::open(folder))))),
     )
 }
 
-struct App {
-    folder: PathBuf,
-    story: Result<(Project, Vec<Finding>), String>,
-    selected: usize,
-    /// Only the scene on screen is held in memory.
-    text: String,
-}
+struct App(Editor);
 
-impl App {
-    fn open(folder: PathBuf) -> App {
-        let mut app = App {
-            folder,
-            story: Err(String::new()),
-            selected: 0,
-            text: String::new(),
-        };
-        app.reload();
-        app
-    }
-
-    fn reload(&mut self) {
-        self.story = Project::load(&self.folder)
-            .map(|project| {
-                let findings = check(&project);
-                (project, findings)
-            })
-            .map_err(|e| e.to_string());
-        self.select(self.selected);
-    }
-
-    fn select(&mut self, scene: usize) {
-        let Ok((project, _)) = &self.story else {
-            return;
-        };
-        self.selected = scene.min(project.scenes.len().saturating_sub(1));
-        self.text = match project.scenes.get(self.selected) {
-            Some(scene) => {
-                let path = self.folder.join("scenes").join(format!("{}.md", scene.id));
-                match fs::read_to_string(path) {
-                    Ok(text) => without_header(&text).to_string(),
-                    Err(e) => format!("Couldn't read this scene: {e}"),
-                }
-            }
-            None => "This story has no scenes yet.".to_string(),
-        };
-    }
-}
-
-fn without_header(text: &str) -> &str {
-    text.strip_prefix("---")
-        .and_then(|rest| rest.split_once("\n---"))
-        .map_or(text, |(_, body)| body)
-        .trim()
+/// Buttons and links are acted on after drawing, once nothing is borrowed.
+enum Action {
+    Select(usize),
+    Save,
+    Refresh,
+    KeepMine,
+    TakeTheirs,
 }
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        // Clicks are acted on after drawing, once the story is no longer borrowed.
-        let mut clicked = None;
-        let mut reload = false;
+        let editor = &mut self.0;
+        let mut action = None;
 
-        match &self.story {
-            Err(message) => {
-                egui::CentralPanel::default().show(ui, |ui| {
-                    ui.heading("Couldn't open this story");
-                    ui.label(message);
-                    reload = ui.button("Try again").clicked();
-                });
+        if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) {
+            action = Some(Action::Save);
+        }
+        // Coming back to the window: another editor may have changed things.
+        let refocused = ui.input(|i| {
+            i.events
+                .iter()
+                .any(|e| matches!(e, egui::Event::WindowFocused(true)))
+        });
+        if refocused {
+            editor.refresh();
+        }
+
+        let unsaved = editor.unsaved();
+        let Some((project, findings)) = &editor.story else {
+            egui::CentralPanel::default().show(ui, |ui| {
+                ui.heading("Couldn't open this story");
+                ui.label(editor.error.as_deref().unwrap_or_default());
+                if ui.button("Try again").clicked() {
+                    action = Some(Action::Refresh);
+                }
+            });
+            if action.is_some() {
+                editor.refresh();
             }
-            Ok((project, findings)) => {
-                egui::Panel::top("title").show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.heading(&project.title);
-                        reload = ui.button("Reload").clicked();
-                        // Words, not icons: the built-in font lacks the theme symbols.
-                        let dark = ui.visuals().dark_mode;
-                        let label = if dark { "Light mode" } else { "Dark mode" };
-                        if ui.button(label).clicked() {
-                            ui.ctx().set_theme(if dark {
-                                egui::Theme::Light
-                            } else {
-                                egui::Theme::Dark
-                            });
-                        }
-                    });
-                });
+            return;
+        };
 
-                egui::Panel::left("scenes")
-                    .default_size(220.0)
-                    .show(ui, |ui| {
-                        ui.strong("Scenes");
-                        egui::ScrollArea::vertical().show(ui, |ui| {
-                            for (i, scene) in project.scenes.iter().enumerate() {
-                                let count = findings.iter().filter(|f| f.scene == i).count();
-                                let mut label = format!("{}. {}", i + 1, scene.title);
-                                if count > 0 {
-                                    label.push_str(&format!("  (! {count})"));
-                                }
-                                if ui.selectable_label(i == self.selected, label).clicked() {
-                                    clicked = Some(i);
-                                }
-                            }
-                        });
+        egui::Panel::top("title").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.heading(&project.title);
+                if ui.button("Reload").clicked() {
+                    action = Some(Action::Refresh);
+                }
+                // Words, not icons: the built-in font lacks the theme symbols.
+                let dark = ui.visuals().dark_mode;
+                let label = if dark { "Light mode" } else { "Dark mode" };
+                if ui.button(label).clicked() {
+                    ui.ctx().set_theme(if dark {
+                        egui::Theme::Light
+                    } else {
+                        egui::Theme::Dark
                     });
-
-                egui::Panel::right("findings")
-                    .default_size(280.0)
-                    .show(ui, |ui| {
-                        ui.strong(format!("Findings ({})", findings.len()));
-                        egui::ScrollArea::vertical().show(ui, |ui| {
-                            if findings.is_empty() {
-                                ui.label("No continuity problems found.");
-                            }
-                            for finding in findings {
-                                ui.group(|ui| {
-                                    ui.set_width(ui.available_width());
-                                    ui.label(
-                                        RichText::new(finding.kind.label())
-                                            .color(ui.visuals().warn_fg_color),
-                                    );
-                                    ui.label(&finding.message);
-                                    if ui
-                                        .link(format!("Go to scene {}", finding.scene + 1))
-                                        .clicked()
-                                    {
-                                        clicked = Some(finding.scene);
-                                    }
-                                });
-                            }
-                            for problem in &project.problems {
-                                ui.label(format!("{}: {}", problem.file, problem.message));
-                            }
-                        });
-                    });
-
-                egui::CentralPanel::default().show(ui, |ui| {
-                    if let Some(scene) = project.scenes.get(self.selected) {
-                        ui.heading(&scene.title);
-                        ui.separator();
+                }
+                ui.weak(if unsaved { "Not saved yet" } else { "Saved" });
+            });
+            if editor.conflict {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    "Another program changed this scene while you were editing it.",
+                );
+                ui.horizontal(|ui| {
+                    if ui.button("Keep mine").clicked() {
+                        action = Some(Action::KeepMine);
                     }
-                    egui::ScrollArea::vertical()
-                        .id_salt(self.selected)
-                        .show(ui, |ui| ui.label(&self.text));
+                    if ui.button("Use the other version").clicked() {
+                        action = Some(Action::TakeTheirs);
+                    }
+                    ui.weak("Whichever you don't pick is saved in the backups.");
                 });
             }
+            if let Some(error) = &editor.error {
+                ui.colored_label(ui.visuals().warn_fg_color, error);
+            }
+        });
+
+        egui::Panel::left("scenes")
+            .default_size(220.0)
+            .show(ui, |ui| {
+                ui.strong("Scenes");
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    for (i, scene) in project.scenes.iter().enumerate() {
+                        let count = findings.iter().filter(|f| f.scene == i).count();
+                        let mut label = format!("{}. {}", i + 1, scene.title);
+                        if count > 0 {
+                            label.push_str(&format!("  (! {count})"));
+                        }
+                        if ui.selectable_label(i == editor.selected, label).clicked() {
+                            action = Some(Action::Select(i));
+                        }
+                    }
+                });
+            });
+
+        egui::Panel::right("findings")
+            .default_size(280.0)
+            .show(ui, |ui| {
+                ui.strong(format!("Findings ({})", findings.len()));
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    if findings.is_empty() {
+                        ui.label("No continuity problems found.");
+                    }
+                    for finding in findings {
+                        ui.group(|ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                RichText::new(finding.kind.label())
+                                    .color(ui.visuals().warn_fg_color),
+                            );
+                            ui.label(&finding.message);
+                            let link = format!("Go to scene {}", finding.scene + 1);
+                            if ui.link(link).clicked() {
+                                action = Some(Action::Select(finding.scene));
+                            }
+                        });
+                    }
+                    for problem in &project.problems {
+                        ui.label(format!("{}: {}", problem.file, problem.message));
+                    }
+                });
+            });
+
+        let scene = project.scenes.get(editor.selected);
+        let mut typed = false;
+        let has_scene = editor.has_scene();
+        let text = &mut editor.text;
+        egui::CentralPanel::default().show(ui, |ui| {
+            let Some(scene) = scene.filter(|_| has_scene) else {
+                ui.label("There's no scene to edit.");
+                return;
+            };
+            ui.heading(&scene.title);
+            ui.separator();
+            // Each scene gets its own scroll position and undo history.
+            egui::ScrollArea::vertical()
+                .id_salt(&scene.id)
+                .show(ui, |ui| {
+                    let response = ui.add(
+                        egui::TextEdit::multiline(text)
+                            .id_salt(&scene.id)
+                            .desired_width(f32::INFINITY)
+                            .desired_rows(28),
+                    );
+                    typed = response.changed();
+                });
+        });
+
+        if typed {
+            editor.typed();
+        }
+        match action {
+            Some(Action::Select(scene)) => editor.select(scene),
+            Some(Action::Save) => {
+                editor.save();
+            }
+            Some(Action::Refresh) => editor.refresh(),
+            Some(Action::KeepMine) => editor.keep_mine(),
+            Some(Action::TakeTheirs) => editor.take_theirs(),
+            None => {}
         }
 
-        if reload {
-            self.reload();
+        editor.autosave();
+        if editor.unsaved() {
+            // Wake up for the autosave even if nothing else happens.
+            ui.ctx().request_repaint_after(AUTOSAVE_AFTER);
         }
-        if let Some(scene) = clicked {
-            self.select(scene);
+        // Closing saves first. If that fails, stay open so nothing is lost.
+        if ui.input(|i| i.viewport().close_requested()) && !editor.save() {
+            ui.ctx()
+                .send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
     }
 }
