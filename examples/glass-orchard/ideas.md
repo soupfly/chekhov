@@ -1,0 +1,4 @@
+- Fenn's mustard coat could be the thing Della sees from her window
+- A scene from Pip's point of view?
+- Liesl's letters to her father: does Wren find them?
+- What does the orchard look like in snow?

@@ -1,0 +1,3 @@
+- [07-the-merchants-ledger] I guessed Fenn wasn't the killer here; maybe make him look guiltier?
+- [13-the-second-fire] Loved this. Scariest scene in the book.
+- [22-a-new-tree] Does Della come to the planting? I missed her.

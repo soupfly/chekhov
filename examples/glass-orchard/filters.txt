@@ -1,0 +1,3 @@
+Wren's scenes = pov:Wren
+The investigation = thread:murder
+Still drafts = status:draft
