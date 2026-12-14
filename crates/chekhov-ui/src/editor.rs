@@ -73,11 +73,14 @@ impl Editor {
         self.typed_at = Some(Instant::now());
     }
 
-    /// Saves if the writer has paused for long enough.
-    pub fn autosave(&mut self) {
-        if self.typed_at.is_some_and(|t| t.elapsed() >= AUTOSAVE_AFTER) {
+    /// Saves if the writer has paused for long enough. Returns true if it
+    /// tried, so the window can show the result.
+    pub fn autosave(&mut self) -> bool {
+        let due = self.typed_at.is_some_and(|t| t.elapsed() >= AUTOSAVE_AFTER);
+        if due {
             self.save();
         }
+        due
     }
 
     /// Returns false if there are edits that could not be saved.

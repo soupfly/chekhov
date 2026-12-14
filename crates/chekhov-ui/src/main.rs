@@ -263,6 +263,8 @@ impl eframe::App for App {
         let Some(editor) = &mut self.editor else {
             if let Some(folder) = self.start.show(ui) {
                 self.open(folder);
+                // Show the story now, not at the next mouse movement.
+                ui.ctx().request_repaint();
             }
             if std::mem::take(&mut self.start.wants_guide) {
                 self.guide.toggle();
@@ -291,6 +293,9 @@ impl eframe::App for App {
                     actions.push(Action::Close);
                 }
             });
+            if !actions.is_empty() {
+                ui.ctx().request_repaint();
+            }
             for action in actions {
                 match action {
                     Action::Close => self.editor = None,
@@ -308,6 +313,10 @@ impl eframe::App for App {
 
         // Changes to the open page go first, so switching away keeps them.
         actions.sort_by_key(|a| !matches!(a, Action::SetField(..)));
+        // Buttons act after this frame was drawn, so draw their result next.
+        if !actions.is_empty() {
+            ui.ctx().request_repaint();
+        }
         for action in actions {
             if matches!(action, Action::Guide) {
                 self.guide.toggle();
@@ -322,7 +331,11 @@ impl eframe::App for App {
         let Some(editor) = &mut self.editor else {
             return;
         };
-        editor.autosave();
+        if editor.autosave() {
+            // This frame was drawn before the save: draw "Saved" and the new
+            // findings now, not at the next mouse movement.
+            ui.ctx().request_repaint();
+        }
         if editor.unsaved() {
             // Wake up for the autosave even if nothing else happens.
             ui.ctx().request_repaint_after(AUTOSAVE_AFTER);
