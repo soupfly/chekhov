@@ -29,11 +29,23 @@ On Linux, download the `.AppImage` file from the
 [latest release](https://github.com/soupfly/chekhov/releases/latest), right-click it,
 choose **Properties**, allow it to run as a program, and double-click it.
 
-### The sample story
+### The sample stories
 
 The first time you open Chekhov, it puts a short sample story called *The Salt Road* in
 your Documents folder and opens it. It has four mistakes planted on purpose, listed on the
 right. Click **Go to scene** on any of them to see what caused it. It's yours to break.
+
+Two more samples are there to look at for reference. Neither has any mistakes, so they show
+what a finished plan looks like:
+
+- ***Salvage Rights*** (science fiction): a salvage crew, a derelict colony ship and a
+  captain with a secret. Shows travel times, a flashback, setups and payoffs, character
+  arcs and Save the Cat beats.
+- ***Low Tide at the Larkspur*** (mystery): a painting vanishes from a seaside hotel in
+  1952. Shows real dates and times, clues planted and paid off, who knows what and when,
+  and the Three acts beats.
+
+Each has a `README.md` in its folder with things to try.
 
 ### Your own story
 
@@ -46,7 +58,8 @@ Press **Stories** (top left) to reach the start screen. From there you can:
   line). Your original isn't changed. Save Word or LibreOffice documents as plain text
   first.
 - **Import a Scrivener project** with the same button: pick the `.scriv` folder.
-- **Try the sample story** again, as a fresh copy.
+- **Try a sample story**: a fresh copy of *The Salt Road*, *Salvage Rights* or *Low Tide at
+  the Larkspur*.
 
 You don't need to plan anything before writing, or tag anything before it's useful.
 

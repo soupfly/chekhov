@@ -1,4 +1,4 @@
-//! New stories: empty, a branching story, a tabletop campaign, or the sample.
+//! New stories: empty, a branching story, a tabletop campaign, or one of the samples.
 
 use std::fs;
 use std::io;
@@ -117,14 +117,62 @@ pub fn new_story(root: &Path, title: &str, template: Template) -> io::Result<()>
     )
 }
 
-macro_rules! demo {
-    ($($path:literal),* $(,)?) => {
-        &[$(($path, include_str!(concat!("../../../examples/demo-novel/", $path)))),*]
+macro_rules! sample {
+    ($dir:literal: $($path:literal),* $(,)?) => {
+        &[$(($path, include_str!(concat!("../../../examples/", $dir, "/", $path)))),*]
     };
 }
 
-/// The sample story that comes with Chekhov, built into the program.
-const DEMO: &[(&str, &str)] = demo![
+/// The sample stories that come with Chekhov, built into the program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sample {
+    /// A short story with four mistakes planted on purpose.
+    SaltRoad,
+    /// Science fiction, with no mistakes, to look at for reference.
+    SalvageRights,
+    /// A mystery, with no mistakes, to look at for reference.
+    LowTide,
+}
+
+impl Sample {
+    pub const ALL: [Sample; 3] = [Sample::SaltRoad, Sample::SalvageRights, Sample::LowTide];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Sample::SaltRoad => "The Salt Road (find the mistakes)",
+            Sample::SalvageRights => "Salvage Rights (science fiction)",
+            Sample::LowTide => "Low Tide at the Larkspur (mystery)",
+        }
+    }
+
+    /// The folder name a copy is given.
+    pub fn folder(self) -> &'static str {
+        match self {
+            Sample::SaltRoad => "chekhov-sample",
+            Sample::SalvageRights => "salvage-rights",
+            Sample::LowTide => "low-tide",
+        }
+    }
+
+    /// The folder under `examples/` it is built from.
+    pub fn source(self) -> &'static str {
+        match self {
+            Sample::SaltRoad => "demo-novel",
+            Sample::SalvageRights => "salvage-rights",
+            Sample::LowTide => "low-tide",
+        }
+    }
+
+    pub fn files(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Sample::SaltRoad => SALT_ROAD,
+            Sample::SalvageRights => SALVAGE_RIGHTS,
+            Sample::LowTide => LOW_TIDE,
+        }
+    }
+}
+
+const SALT_ROAD: &[(&str, &str)] = sample!["demo-novel":
     "project.toml",
     "scenes/01-the-salt-market.md",
     "scenes/02-lantern-night.md",
@@ -148,8 +196,82 @@ const DEMO: &[(&str, &str)] = demo![
     "facts/well-key.md",
 ];
 
-/// Writes the sample story into an empty folder.
-pub fn write_demo(root: &Path) -> io::Result<()> {
+const SALVAGE_RIGHTS: &[(&str, &str)] = sample!["salvage-rights":
+    "project.toml",
+    "README.md",
+    "filters.txt",
+    "ideas.md",
+    "scenes/01-last-call-at-cadence.md",
+    "scenes/02-the-drift.md",
+    "scenes/03-perpetua.md",
+    "scenes/04-waking-dr-arden.md",
+    "scenes/05-twenty-two-years-earlier.md",
+    "scenes/06-the-hull-bid.md",
+    "scenes/07-the-vault.md",
+    "scenes/08-pod-seven.md",
+    "scenes/09-lantern.md",
+    "scenes/10-cadence-again.md",
+    "characters/arden.md",
+    "characters/ferro.md",
+    "characters/iris.md",
+    "characters/juno.md",
+    "characters/sabine.md",
+    "characters/teo.md",
+    "characters/vell.md",
+    "places/cadence-station.md",
+    "places/halcyon-moth.md",
+    "places/perpetua.md",
+    "items/docking-clamp.md",
+    "items/old-beacon.md",
+    "facts/combine-coming.md",
+    "facts/company-ordered-scuttle.md",
+    "facts/juno-mother-aboard.md",
+    "facts/vault-status.md",
+];
+
+const LOW_TIDE: &[(&str, &str)] = sample!["low-tide":
+    "project.toml",
+    "README.md",
+    "filters.txt",
+    "ideas.md",
+    "scenes/01-the-storm.md",
+    "scenes/02-the-empty-frame.md",
+    "scenes/03-inspector-daunt.md",
+    "scenes/04-two-summers-ago.md",
+    "scenes/05-the-causeway.md",
+    "scenes/06-the-boiler-room.md",
+    "scenes/07-what-mrs-marsh-does.md",
+    "scenes/08-who-knew.md",
+    "scenes/09-the-truro-ferry.md",
+    "scenes/10-off-season.md",
+    "characters/constance.md",
+    "characters/daunt.md",
+    "characters/gerald.md",
+    "characters/kemble.md",
+    "characters/lydia.md",
+    "characters/nell.md",
+    "characters/peter.md",
+    "places/brannoc-island.md",
+    "places/gullhaven-quay.md",
+    "places/larkspur-hotel.md",
+    "items/peters-coat.md",
+    "items/the-painting.md",
+    "items/tide-table.md",
+    "facts/kemble-on-island.md",
+    "facts/lydia-is-assessor.md",
+    "facts/painting-already-a-copy.md",
+    "facts/peter-sold-original.md",
+    "facts/who-took-the-painting.md",
+];
+
+/// Writes a sample story into an empty folder.
+pub fn write_sample(root: &Path, sample: Sample) -> io::Result<()> {
     claim(root)?;
-    write_files(root, DEMO)
+    write_files(root, sample.files())?;
+    fs::write(root.join(".gitignore"), ".chekhov/\n")
+}
+
+/// Writes the first sample story, with its planted mistakes, into an empty folder.
+pub fn write_demo(root: &Path) -> io::Result<()> {
+    write_sample(root, Sample::SaltRoad)
 }

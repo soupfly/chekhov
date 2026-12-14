@@ -44,8 +44,8 @@ The first build takes a few minutes. Then open **Chekhov** from your application
 ## Your first story
 
 The first time you open Chekhov, it opens a short sample story with four mistakes planted
-on purpose. Press **Stories** to create your own, or to import a manuscript or a
-Scrivener project.
+on purpose. Press **Stories** to create your own, to import a manuscript or a Scrivener
+project, or to open one of two finished samples, a science-fiction story and a mystery.
 
 As you write, add a tag on its own line when something changes:
 
@@ -67,7 +67,7 @@ cargo run -- check examples/demo-novel
 cargo run -- import my-novel.txt my-story
 ```
 
-The sample story is in `examples/demo-novel`. `cargo run -- --help` lists the other commands,
+The sample stories are in `examples/`. `cargo run -- --help` lists the other commands,
 and [docs/data-model.md](docs/data-model.md) describes the files.
 
 ## Contributing

@@ -44,7 +44,7 @@ pub use notebook::{
 pub use place::{add_place, set_travel};
 pub use save::{SaveError, TextFile};
 pub use scene::{add_scene, delete_scene, move_scene, restore_scene, Direction};
-pub use templates::{new_story, write_demo, Template};
+pub use templates::{new_story, write_demo, write_sample, Sample, Template};
 pub use text::word_count;
 pub use time::Calendar;
 

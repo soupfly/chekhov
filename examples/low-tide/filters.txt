@@ -1,0 +1,3 @@
+Nell's scenes = pov:Nell
+The inspector = pov:Daunt
+Clues = thread:clues

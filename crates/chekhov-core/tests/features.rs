@@ -528,3 +528,64 @@ fn an_imported_draft_can_be_told_who_is_in_each_scene() {
     );
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// Every file in a sample's `examples/` folder, as `scenes/01-x.md`.
+fn files_under(root: &Path, dir: &Path, out: &mut Vec<String>) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            files_under(root, &path, out);
+        } else {
+            out.push(
+                path.strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/"),
+            );
+        }
+    }
+}
+
+#[test]
+fn every_sample_is_built_in_whole_and_loads() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for sample in Sample::ALL {
+        let source = examples.join(sample.source());
+        let mut on_disk = Vec::new();
+        files_under(&source, &source, &mut on_disk);
+        // The Salt Road's answer sheet is for the tests, not the writer.
+        on_disk.retain(|f| f != "EXPECTED.md");
+        on_disk.sort();
+        let mut built_in: Vec<String> = sample.files().iter().map(|(p, _)| p.to_string()).collect();
+        built_in.sort();
+        assert_eq!(
+            built_in,
+            on_disk,
+            "{}: update the list in templates.rs",
+            sample.label()
+        );
+
+        let root = folder(&format!("sample-{}", sample.folder()));
+        write_sample(&root, sample).unwrap();
+        let project = Project::load(&root).unwrap();
+        assert!(
+            project.problems.is_empty(),
+            "{}: {:?}",
+            sample.label(),
+            project.problems
+        );
+        assert!(
+            write_sample(&root, sample).is_err(),
+            "never writes over a story"
+        );
+    }
+}
+
+#[test]
+fn the_reference_samples_have_no_mistakes() {
+    for sample in [Sample::SalvageRights, Sample::LowTide] {
+        let root = folder(&format!("clean-{}", sample.folder()));
+        write_sample(&root, sample).unwrap();
+        assert_eq!(ids(&root), Vec::<String>::new(), "{}", sample.label());
+    }
+}

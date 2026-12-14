@@ -30,6 +30,7 @@ cargo clippy --workspace --all-targets
 | `crates/chekhov-cli` | The `chekhov` command |
 | `crates/chekhov-ui` | The window (egui) |
 | `examples/demo-novel` | A story with four mistakes planted on purpose; the tests expect exactly those |
+| `examples/salvage-rights`, `examples/low-tide` | Reference samples with no mistakes; the tests expect none. Both are built into the program, so list any new file in `templates.rs` |
 
 A few rules keep the project healthy:
 

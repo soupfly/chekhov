@@ -1,0 +1,3 @@
+- Does Ferro remember the Perpetua's ship mind? Were they the same model?
+- A scene on Cadence where Vell sells the coordinates to the Combine
+- What do the seeds grow into? Show one plant in the last scene

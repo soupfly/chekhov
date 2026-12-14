@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Two new sample stories to look at for reference, built into the program: *Salvage Rights*
+  (science fiction) and *Low Tide at the Larkspur* (mystery). **Try a sample story** on the
+  start screen now offers all three.
 - Chekhov is now licensed under the GNU GPL, version 3 or later (it was MIT OR Apache-2.0).
 
 ## 0.3.0 (2026-12-10)

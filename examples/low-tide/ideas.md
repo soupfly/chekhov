@@ -1,0 +1,3 @@
+- Who typed the note to the Major? Make the hotel typewriter's dropped "e" a clue
+- Should Lydia and Nell team up for a sequel?
+- A scene from the Major's night on the island

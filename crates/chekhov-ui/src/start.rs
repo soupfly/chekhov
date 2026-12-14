@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use chekhov_core::{
-    import_scrivener, slug, split, write_demo, write_project, Manuscript, Template,
+    import_scrivener, slug, split, write_project, write_sample, Manuscript, Sample, Template,
 };
 use eframe::egui;
 
@@ -77,7 +77,7 @@ impl Start {
         if !never {
             return None;
         }
-        match sample(&self.documents) {
+        match sample(&self.documents, Sample::SaltRoad) {
             Ok(folder) => Some(folder),
             Err(e) => {
                 self.error = Some(e);
@@ -128,12 +128,17 @@ impl Start {
                 if ui.button("Import a manuscript...").clicked() {
                     self.browse(Browsing::ForManuscript);
                 }
-                if ui.button("Try the sample story").clicked() {
-                    match sample(&self.documents) {
-                        Ok(folder) => chosen = Some(folder),
-                        Err(e) => self.error = Some(e),
+                ui.menu_button("Try a sample story", |ui| {
+                    for which in Sample::ALL {
+                        if ui.button(which.label()).clicked() {
+                            match sample(&self.documents, which) {
+                                Ok(folder) => chosen = Some(folder),
+                                Err(e) => self.error = Some(e),
+                            }
+                            ui.close();
+                        }
                     }
-                }
+                });
             });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
@@ -337,10 +342,10 @@ fn new_story(title: &str, template: Template, documents: &Path) -> Result<PathBu
     Ok(folder)
 }
 
-/// A fresh copy of the sample story.
-fn sample(documents: &Path) -> Result<PathBuf, String> {
-    let folder = free_folder(documents, "chekhov-sample");
-    write_demo(&folder).map_err(|e| format!("Couldn't make the sample story: {e}"))?;
+/// A fresh copy of a sample story.
+fn sample(documents: &Path, which: Sample) -> Result<PathBuf, String> {
+    let folder = free_folder(documents, which.folder());
+    write_sample(&folder, which).map_err(|e| format!("Couldn't make the sample story: {e}"))?;
     Ok(folder)
 }
 
