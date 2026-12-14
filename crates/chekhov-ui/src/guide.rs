@@ -279,7 +279,11 @@ impl Guide {
                     ui.add_space(if *level == 3 { 6.0 } else { 12.0 });
                     let heading = ui.label(RichText::new(text).size(size).strong());
                     if self.jump == Some(i) {
-                        heading.scroll_to_me(Some(Align::TOP));
+                        // Straight there: an animated scroll through the whole guide is slow.
+                        heading.scroll_to_me_animation(
+                            Some(Align::TOP),
+                            egui::style::ScrollAnimation::none(),
+                        );
                         self.jump = None;
                     }
                 }
