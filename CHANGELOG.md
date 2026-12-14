@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Chekhov is now licensed under the GNU GPL, version 3 or later (it was MIT OR Apache-2.0).
+
 ## 0.3.0 (2026-12-10)
 
 A [guide](docs/GUIDE.md), and nearly everything on the roadmap.

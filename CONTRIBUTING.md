@@ -39,12 +39,12 @@ A few rules keep the project healthy:
   dependency needs a good reason.
 - No large language models, and nothing that writes or tags the story for the writer.
 - No telemetry, accounts or network calls.
-- Dependencies must have permissive licences (see `deny.toml`). Don't copy GPL code.
+- Dependencies must have licences that are compatible with the GPL (see `deny.toml`).
 
 For anything big, open an issue first so we can agree on the approach. The plan is in
 [ROADMAP.md](ROADMAP.md).
 
 ## Licence
 
-Unless you say otherwise, anything you contribute is licensed under MIT OR Apache-2.0,
+Unless you say otherwise, anything you contribute is licensed under GPL-3.0-or-later,
 like the rest of the project.

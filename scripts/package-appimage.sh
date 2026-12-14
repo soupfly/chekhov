@@ -13,8 +13,7 @@ rm -rf dist/AppDir
 install -Dm755 target/release/chekhov-ui dist/AppDir/usr/bin/chekhov-ui
 install -Dm644 packaging/chekhov.desktop dist/AppDir/chekhov.desktop
 install -Dm644 packaging/chekhov.svg dist/AppDir/chekhov.svg
-install -Dm644 LICENSE-MIT dist/AppDir/usr/share/doc/chekhov/LICENSE-MIT
-install -Dm644 LICENSE-APACHE dist/AppDir/usr/share/doc/chekhov/LICENSE-APACHE
+install -Dm644 LICENSE dist/AppDir/usr/share/doc/chekhov/LICENSE
 ln -s usr/bin/chekhov-ui dist/AppDir/AppRun
 
 if [ -z "${APPIMAGETOOL:-}" ]; then

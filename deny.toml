@@ -1,4 +1,4 @@
-# Licences a dependency may have. All are permissive. Checked in CI by cargo-deny.
+# Licences a crate may have. All are compatible with GPL-3.0-or-later. Checked in CI by cargo-deny.
 [licenses]
 version = 2
 allow = [
@@ -8,6 +8,7 @@ allow = [
     "BSD-2-Clause",
     "BSD-3-Clause",
     "BSL-1.0",
+    "GPL-3.0-or-later",
     "ISC",
     "MIT",
     "OFL-1.1",

@@ -176,10 +176,10 @@ Crate names and licences are from memory; verify versions and licences when the 
 
 This is an open-source project from the first commit.
 
-- **Licence:** MIT OR Apache-2.0 (the usual Rust dual licence), with both licence files in the repo. Contributions are accepted under the same terms.
-- **GPL rule:** never link or copy GPL code. External GPL programs (Pandoc) are called as separate processes only. A `cargo deny` check in CI enforces the licence allowlist.
+- **Licence:** GPL-3.0-or-later, with the licence text in `LICENSE`. Contributions are accepted under the same terms. (Before December 2026 the project was MIT OR Apache-2.0.)
+- **Dependency rule:** dependencies must have GPL-3.0-compatible licences. A `cargo deny` check in CI enforces the licence allowlist.
 - **Public from the start:** source on a public Git host, issues and discussions enabled, a plain-language roadmap (this file) kept up to date.
-- **Repo essentials:** `README.md` (what it is, screenshot/GIF, quick start), `LICENSE-MIT`, `LICENSE-APACHE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, issue and PR templates.
+- **Repo essentials:** `README.md` (what it is, screenshot/GIF, quick start), `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, issue and PR templates.
 - **Contributor-friendly:** `good first issue` labels, one-command build and test (`cargo test`), docs for the file format so others can write importers, exporters, and checks.
 - **Extension points:** checks are separate modules with a simple trait; importers and exporters are separate crates, so contributors can add one without touching the core.
 - **Community of writers, not only programmers:** a "writer feedback" issue template; an `examples/` gallery of sample projects (public-domain stories) that are also test fixtures.
@@ -296,7 +296,7 @@ Each phase should end in something usable. Checkboxes track progress.
 
 ### Phase 0 — Foundations
 - [ ] Name checks before going public: domain, trademark search, and existing writing software called Chekhov; claim `chekhov` on crates.io with a placeholder and the GitHub repo or org name
-- [x] `git init`, add `LICENSE-MIT` and `LICENSE-APACHE`
+- [x] `git init`, add the licence file
 - [x] Add `README.md` (including a one-page "how a project is laid out"), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue/PR templates
 - [x] CI with `fmt`, `clippy`, `test`, and `cargo deny` (licence allowlist)
 - [x] Publish the repo and this roadmap publicly
