@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-13)
 
 - Two new sample stories to look at for reference, built into the program: *Salvage Rights*
   (science fiction) and *Low Tide at the Larkspur* (mystery). **Try a sample story** on the

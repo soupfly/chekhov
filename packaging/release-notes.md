@@ -11,4 +11,6 @@ your Documents folder.
 
 New here? [Read the guide.](https://github.com/soupfly/chekhov/blob/main/docs/GUIDE.md)
 
+[What's new in this version.](https://github.com/soupfly/chekhov/blob/main/CHANGELOG.md)
+
 [Tell us how it goes.](https://github.com/soupfly/chekhov/issues/new/choose)
