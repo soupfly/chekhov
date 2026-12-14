@@ -58,6 +58,7 @@ Press **Stories** (top left) to reach the start screen. From there you can:
   line). Your original isn't changed. Save Word or LibreOffice documents as plain text
   first.
 - **Import a Scrivener project** with the same button: pick the `.scriv` folder.
+- **Help** opens this guide inside Chekhov. F1 does the same anywhere.
 - **Try a sample story**: a fresh copy of *The Salt Road*, *Salvage Rights* or *Low Tide at
   the Larkspur*.
 
@@ -67,8 +68,8 @@ You don't need to plan anything before writing, or tag anything before it's usef
 
 ![The Chekhov window: scenes on the left, one scene's text in the middle, findings on the right](window.png)
 
-- **Top:** search, a box for jotting ideas, light or dark mode, and **Keys** for the list
-  of shortcuts.
+- **Top:** search, a box for jotting ideas, light or dark mode, **Help** for this guide
+  (or press F1), and **Keys** for the list of shortcuts.
 - **Tabs:** the nine views, from **Write** to **Share**.
 - **Right:** the findings. They stay there whichever view you're in.
 
@@ -334,6 +335,7 @@ At the bottom of the Share view:
 
 | Keys | Does |
 |---|---|
+| F1 | Open or close this guide |
 | Ctrl+1 to Ctrl+9 | Switch view |
 | Ctrl+N | New scene, character, place or item |
 | Ctrl+F | Search everything |

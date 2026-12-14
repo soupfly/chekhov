@@ -3,6 +3,7 @@
 
 mod editor;
 mod fonts;
+mod guide;
 mod start;
 mod views;
 mod widgets;
@@ -31,6 +32,7 @@ fn main() -> eframe::Result {
                 editor: None,
                 start: Start::new(),
                 state: views::State::default(),
+                guide: guide::Guide::default(),
             };
             match folder {
                 Some(folder) => app.open(folder),
@@ -51,6 +53,7 @@ struct App {
     editor: Option<Editor>,
     start: Start,
     state: views::State,
+    guide: guide::Guide,
 }
 
 /// Work to run against the story's folder; what it returns is shown.
@@ -89,6 +92,8 @@ pub enum Action {
     OpenStory(PathBuf),
     Idea(String),
     Focus,
+    /// Open or close the guide.
+    Guide,
 }
 
 impl App {
@@ -184,6 +189,8 @@ impl App {
                     .map(|()| "Idea saved. It's on the Board.".to_string())
                     .map_err(|e| format!("Couldn't save the idea: {e}"))
             }),
+            // Handled by the window before this is called.
+            Action::Guide => {}
             Action::Focus => {
                 state.focus = !state.focus;
                 state.view = View::Write;
@@ -245,16 +252,20 @@ fn shortcuts(
     if pressed(Modifiers::ALT, Key::ArrowDown) {
         actions.push(Action::Move(Direction::Down));
     }
-    if pressed(Modifiers::NONE, Key::F1) {
-        state.help = !state.help;
-    }
 }
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F1)) {
+            self.guide.toggle();
+        }
+        self.guide.show(ui.ctx());
         let Some(editor) = &mut self.editor else {
             if let Some(folder) = self.start.show(ui) {
                 self.open(folder);
+            }
+            if std::mem::take(&mut self.start.wants_guide) {
+                self.guide.toggle();
             }
             return;
         };
@@ -298,6 +309,10 @@ impl eframe::App for App {
         // Changes to the open page go first, so switching away keeps them.
         actions.sort_by_key(|a| !matches!(a, Action::SetField(..)));
         for action in actions {
+            if matches!(action, Action::Guide) {
+                self.guide.toggle();
+                continue;
+            }
             self.apply(action);
             if self.editor.is_none() {
                 return;

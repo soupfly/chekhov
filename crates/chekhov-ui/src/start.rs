@@ -43,6 +43,8 @@ pub struct Start {
     /// The contents of `folder`, read once when it is opened.
     entries: Vec<Entry>,
     error: Option<String>,
+    /// Set when the Help button is pressed; the window opens the guide.
+    pub wants_guide: bool,
 }
 
 impl Start {
@@ -67,6 +69,7 @@ impl Start {
             folder,
             entries: Vec::new(),
             error: None,
+            wants_guide: false,
         }
     }
 
@@ -127,6 +130,9 @@ impl Start {
                 }
                 if ui.button("Import a manuscript...").clicked() {
                     self.browse(Browsing::ForManuscript);
+                }
+                if ui.button("Help").on_hover_text("The guide (F1)").clicked() {
+                    self.wants_guide = true;
                 }
                 ui.menu_button("Try a sample story", |ui| {
                     for which in Sample::ALL {

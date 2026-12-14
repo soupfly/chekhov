@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A **Help** button (and F1) opens the guide inside Chekhov, on the start screen and in
+  a story. It works offline.
+- The README has a step-by-step "How to use it".
+
 ## 0.4.0 (2026-12-13)
 
 - Two new sample stories to look at for reference, built into the program: *Salvage Rights*

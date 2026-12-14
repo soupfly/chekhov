@@ -41,21 +41,45 @@ scripts/install.sh
 
 The first build takes a few minutes. Then open **Chekhov** from your applications menu.
 
-## Your first story
+## How to use it
 
-The first time you open Chekhov, it opens a short sample story with four mistakes planted
-on purpose. Press **Stories** to create your own, to import a manuscript or a Scrivener
-project, or to open one of two finished samples, a science-fiction story and a mystery.
+1. **Look at the sample.** The first time you open Chekhov, it opens *The Salt Road*, a
+   short story with four mistakes planted on purpose. They're listed on the right; press
+   **Go to scene** on one to see what caused it.
+2. **Start your own story.** Press **Stories**, type a title, pick a novel, an interactive
+   story or a tabletop campaign, and press **Create**. Or import a manuscript (`.txt` or
+   `.md`) or a Scrivener project, and it's split into scenes for you.
+3. **Write scenes.** On the **Write** view, add a scene and type. It saves by itself.
+   Open **Scene card** to note the point of view, place, date, who's there and a one-line
+   summary. All of it is optional.
+4. **Add your characters and places.** Use the tabs above the scene list. A character's
+   page can say what they know before the story starts, when they were born, and details
+   like eye color. A place can say how many days it takes to reach another.
+5. **Tag what changes.** When a character finds out something, sets something up or pays
+   it off, add a tag on its own line:
 
-As you write, add a tag on its own line when something changes:
+   ```
+   Jonah watched the ferryman turn his back.
 
-```
-Jonah watched the ferryman turn his back.
+   @Jonah acts-on [[well-key]]
+   ```
 
-@Jonah acts-on [[well-key]]
-```
+   Or press **What changes here?** and pick from the lists. Tag only what matters to the
+   plot.
+6. **Read the findings.** The panel on the right lists anything that doesn't add up: a
+   leak of knowledge, an impossible journey, a setup that never pays off. Fix it, or press
+   **Dismiss** if you meant it.
+7. **Plan.** The tabs across the top show your story as an outline, a board of index
+   cards, a timeline, a grid of who knows what, your setups and plot threads, and graphs of
+   tension and character arcs.
+8. **Revise safely.** On **History**, take a snapshot before a big change, or try a
+   "what if" in a branch and merge it back only if you like it.
+9. **Share it.** On **Share**, export to Word, Markdown, Fountain, Scrivener or Obsidian,
+   or make a page that beta readers can comment on in their browser.
 
-Every tag is optional. The [guide](docs/GUIDE.md) explains them all, and everything else.
+For more, press **Help** (or F1) in Chekhov, or [read the guide](docs/GUIDE.md). To see
+finished plans, open the two other samples from **Stories** > **Try a sample story**: a
+science-fiction story and a mystery.
 
 ## Command line
 

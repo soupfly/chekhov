@@ -56,7 +56,8 @@ impl View {
     }
 }
 
-pub const SHORTCUTS: [(&str, &str); 12] = [
+pub const SHORTCUTS: [(&str, &str); 13] = [
+    ("F1", "Open or close the guide"),
     ("Ctrl+1 to Ctrl+9", "Switch view"),
     ("Ctrl+N", "New scene, character, place or item"),
     ("Ctrl+F", "Search everything"),
@@ -196,6 +197,9 @@ fn top(
                 } else {
                     egui::Theme::Dark
                 });
+            }
+            if ui.button("Help").on_hover_text("The guide (F1)").clicked() {
+                actions.push(Action::Guide);
             }
             if ui.button("Keys").clicked() {
                 state.help = !state.help;
