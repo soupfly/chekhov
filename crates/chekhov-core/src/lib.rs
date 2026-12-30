@@ -11,6 +11,7 @@ mod header;
 mod history;
 mod import;
 mod load;
+mod names;
 mod notebook;
 mod order;
 mod place;
@@ -62,6 +63,8 @@ pub struct Scene {
     pub pov: Option<String>,
     /// Everyone in the scene: the `present` list plus the POV character.
     pub present: Vec<String>,
+    /// Those of `present` whom the scene only calls by an alias.
+    pub(crate) by_alias: Vec<String>,
     /// Story time in days, and whether the writer actually gave it.
     pub day: i64,
     pub dated: bool,
@@ -99,6 +102,8 @@ pub struct Tag {
     pub verb: Verb,
     /// What is named in `[[...]]`.
     pub target: String,
+    /// The writer called `who` by an alias here.
+    pub(crate) alias: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

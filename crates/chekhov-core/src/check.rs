@@ -64,6 +64,7 @@ pub fn check(project: &Project) -> Vec<Finding> {
     findings.extend(setups(project));
     findings.extend(lifetimes(project));
     findings.extend(traits(project));
+    findings.extend(tag_slips(project));
     if project.settings.interactive {
         findings.extend(choices(project));
     }
@@ -459,6 +460,92 @@ fn spelling(project: &Project) -> Vec<Finding> {
         }
     }
     findings
+}
+
+/// A name in a tag that is one slip away from another. Unlike `spelling`, this
+/// looks only at what the writer recorded, so it is always on.
+fn tag_slips(project: &Project) -> Vec<Finding> {
+    let mut facts = Vec::new();
+    let mut setups = Vec::new();
+    let mut people = Vec::new();
+    for (i, scene) in project.scenes.iter().enumerate() {
+        for tag in &scene.tags {
+            if tag.verb.is_about_a_fact() {
+                facts.push((tag.target.as_str(), i));
+            } else if matches!(tag.verb, Verb::Plants | Verb::PaysOff) {
+                setups.push((tag.target.as_str(), i));
+            }
+            if let Some(who) = &tag.who {
+                people.push((who.as_str(), i));
+            }
+        }
+        people.extend(scene.present.iter().map(|who| (who.as_str(), i)));
+    }
+    for character in &project.characters {
+        facts.extend(character.knows.iter().map(|f| (f.as_str(), 0)));
+    }
+
+    let known: Vec<&str> = project
+        .characters
+        .iter()
+        .flat_map(|c| std::iter::once(&c.name).chain(&c.aliases))
+        .map(String::as_str)
+        .collect();
+    let mut findings = Vec::new();
+    let mut reported = HashSet::new();
+    for &(who, scene) in &people {
+        if same_name(who, "reader") || known.iter().any(|n| same_name(n, who)) {
+            continue;
+        }
+        if let Some(name) = known.iter().find(|n| looks_like(who, n)) {
+            if reported.insert(who.to_lowercase()) {
+                findings.push(slip(scene, "who", who, name));
+            }
+        }
+    }
+    for (kind, used) in [("fact", facts), ("setup", setups)] {
+        // How often each is used, and where first, in reading order.
+        let mut names: Vec<(&str, usize, usize)> = Vec::new();
+        for (name, scene) in used {
+            match names.iter_mut().find(|n| n.0 == name) {
+                Some(found) => found.1 += 1,
+                None => names.push((name, 1, scene)),
+            }
+        }
+        for (at, &(name, uses, scene)) in names.iter().enumerate() {
+            // Only a one-off is likely to be a typo: of two, the later one.
+            let meant = names
+                .iter()
+                .enumerate()
+                .find(|(other, n)| uses == 1 && (n.1 > 1 || *other < at) && looks_like(name, n.0));
+            if let Some((_, meant)) = meant {
+                findings.push(slip(scene, kind, name, meant.0));
+            }
+        }
+    }
+    findings
+}
+
+/// One slip apart, and not short names, plurals or numbered ones, which are
+/// often meant to differ.
+fn looks_like(a: &str, b: &str) -> bool {
+    let (a, b) = (a.to_lowercase(), b.to_lowercase());
+    let digits = |s: &str| s.chars().filter(char::is_ascii_digit).collect::<String>();
+    a.chars().count() >= 4
+        && b.chars().count() >= 4
+        && a != format!("{b}s")
+        && b != format!("{a}s")
+        && digits(&a) == digits(&b)
+        && one_slip(&a, &b)
+}
+
+fn slip(scene: usize, kind: &str, written: &str, meant: &str) -> Finding {
+    Finding {
+        kind: Kind::NameSpelling,
+        scene,
+        message: format!("\"{written}\" looks a lot like \"{meant}\". Did you mean that?"),
+        id: format!("typo:{kind}:{}", written.to_lowercase()),
+    }
 }
 
 /// A character named in the prose of a scene that doesn't list them.
