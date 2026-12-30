@@ -13,6 +13,8 @@ pub struct State {
     fact: Option<String>,
     /// Show every fact as the reader sees it.
     mystery: bool,
+    /// The fact being renamed, and the new name so far.
+    rename: (String, String),
 }
 
 /// One square of a knowledge grid: always words, so it reads without color.
@@ -81,6 +83,33 @@ pub fn knowledge(ui: &mut egui::Ui, story: &Story, state: &mut State, actions: &
                     });
             }
         });
+        if !state.mystery {
+            if state.rename.0 != fact {
+                state.rename = (fact.clone(), String::new());
+            }
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut state.rename.1)
+                        .hint_text("New name")
+                        .desired_width(140.0),
+                );
+                let new = state.rename.1.trim().to_string();
+                if ui
+                    .add_enabled(!new.is_empty(), egui::Button::new("Rename this fact"))
+                    .on_hover_text("Using another fact's name makes the two one")
+                    .clicked()
+                {
+                    let old = fact.clone();
+                    state.fact = Some(new.clone());
+                    state.rename.1.clear();
+                    actions.push(Action::Change(Box::new(move |root| {
+                        chekhov_core::rename_fact(root, &old, &new)
+                            .map(|done| super::write::renamed(&old, &new, &done))
+                            .map_err(|e| format!("Couldn't rename: {e}"))
+                    })));
+                }
+            });
+        }
         ui.weak("Columns are scenes. The reader goes by the order of the pages; characters go by when things happen.");
         ui.separator();
         egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {

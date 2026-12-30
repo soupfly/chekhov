@@ -226,6 +226,17 @@ change: Lets Ines in
 - **As of a scene** shows what they knew, what they were like and how they felt at any
   point in the story.
 
+### Renaming
+
+To rename a character, open their page, type the new name and press **Rename everywhere**.
+To rename a fact, choose it on the **Knowledge** view and press **Rename this fact**.
+Giving a fact the name of another makes the two one.
+
+Tags, scene cards, `knows:`, relationships and `[[links]]` change. Your prose doesn't, and
+neither do aliases or what you wrote under them. A snapshot is saved first, so you can go
+back on the **History** view. Names shared with a series can't be renamed from one book.
+A what-if branch made earlier still has the old name, so rename there too before merging.
+
 Type `[[Old Tom]]` in any page to link to another; each page lists what links to it.
 
 ## Planning views

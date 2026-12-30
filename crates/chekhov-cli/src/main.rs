@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use chekhov_core::{
-    check, export, import_csv, import_notes, import_scrivener, slug, split, take_snapshot,
-    write_project, Capture, Folder, Format, Project, TextFile,
+    check, export, import_csv, import_notes, import_scrivener, rename_character, rename_fact, slug,
+    split, take_snapshot, write_project, Capture, Folder, Format, Project, TextFile,
 };
 
 const USAGE: &str = "Chekhov: a story planner that checks your continuity
@@ -18,6 +18,8 @@ Usage:
   chekhov export FORMAT FOLDER [TO]
                                  markdown, docx, fountain, outline, board, share,
                                  wiki, scrivener or obsidian
+  chekhov rename KIND OLD NEW [FOLDER]
+                                 Rename a character or a fact everywhere
   chekhov snapshot NAME [FOLDER] Save a copy of the whole story as it is now
   chekhov backups SCENE [FOLDER] List the earlier versions of a scene
   chekhov restore SCENE NUMBER [FOLDER]
@@ -41,6 +43,8 @@ fn main() -> ExitCode {
         ["export", format, folder, to] => {
             run(run_export(format, Path::new(folder), Some(Path::new(to))))
         }
+        ["rename", kind, old, new] => run(rename(kind, old, new, Path::new("."))),
+        ["rename", kind, old, new, folder] => run(rename(kind, old, new, Path::new(folder))),
         ["snapshot", name] => run(snapshot(name, Path::new("."))),
         ["snapshot", name, folder] => run(snapshot(name, Path::new(folder))),
         ["backups", scene] => run(backups(scene, Path::new("."))),
@@ -106,6 +110,19 @@ fn run_export(format: &str, story: &Path, to: Option<&Path>) -> Result {
     );
     export(&project, format, &to, usize::MAX).map_err(|e| format!("{}: {e}", to.display()))?;
     println!("Made {}", to.display());
+    Ok(())
+}
+
+fn rename(kind: &str, old: &str, new: &str, story: &Path) -> Result {
+    let done = match kind {
+        "character" => rename_character(story, old, new)?,
+        "fact" => rename_fact(story, old, new)?,
+        _ => return Err("the kind is character or fact".into()),
+    };
+    println!(
+        "Renamed in {} files. A snapshot was saved first: \"{}\".",
+        done.files, done.snapshot
+    );
     Ok(())
 }
 

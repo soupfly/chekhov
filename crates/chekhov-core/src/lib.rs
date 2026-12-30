@@ -15,6 +15,7 @@ mod names;
 mod notebook;
 mod order;
 mod place;
+mod rename;
 mod save;
 mod scene;
 mod templates;
@@ -43,6 +44,7 @@ pub use notebook::{
     saved_filters, search, set_setting, share_with_series, Folder, Hit, Page, Task,
 };
 pub use place::{add_place, set_travel};
+pub use rename::{rename_character, rename_fact, Renamed};
 pub use save::{SaveError, TextFile};
 pub use scene::{add_scene, delete_scene, move_scene, restore_scene, Direction};
 pub use templates::{new_story, write_demo, write_sample, Sample, Template};

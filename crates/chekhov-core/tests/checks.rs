@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chekhov_core::{check, export, set_dismissed, split, write_project, Format, Project};
+use chekhov_core::{
+    check, export, rename_character, rename_fact, set_dismissed, snapshots, split, write_project,
+    Format, Project,
+};
 
 /// Writes a throwaway project and returns its folder.
 fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
@@ -233,4 +236,97 @@ fn the_spoiler_safe_wiki_does_not_see_through_an_alias() {
     let wiki = fs::read_to_string(to).unwrap();
     assert!(wiki.contains("In scenes 1<"), "{wiki}");
     assert!(!wiki.contains("left cheek"), "{wiki}");
+}
+
+#[test]
+fn renaming_a_character_changes_records_but_not_prose() {
+    let scene = "---\r\npov: ann\r\npresent: [Ann, \"Bo\", Annie]\r\n---\r\n\
+                 Ann met [[Ann]] and [[Ann|her]].\r\n\
+                 @Ann acts-on [[x]]\r\n@Bo feels [[Ann: trust]]\r\n@Annie learns [[y]]\r\n";
+    let root = project(
+        "rename-person",
+        &[
+            (
+                "characters/ann.md",
+                "---\nname: Ann\naliases: [Annie]\n---\n",
+            ),
+            (
+                "characters/bo.md",
+                "---\nname: Bo\nrelationships:\n  Ann: trust\n---\n",
+            ),
+            ("scenes/1.md", scene),
+            ("dismissed.txt", "# kept\nleak:1:ann:x\tmeant it\n"),
+        ],
+    );
+    let done = rename_character(&root, "annie", "Mary Ann").unwrap();
+    assert_eq!(done.files, 3);
+    let read = |path: &str| fs::read_to_string(root.join(path)).unwrap();
+    assert_eq!(
+        read("scenes/1.md"),
+        "---\r\npov: Mary Ann\r\npresent: [Mary Ann, \"Bo\", Annie]\r\n---\r\n\
+         Ann met [[Mary Ann]] and [[Mary Ann|her]].\r\n\
+         @[[Mary Ann]] acts-on [[x]]\r\n@Bo feels [[Mary Ann: trust]]\r\n@Annie learns [[y]]\r\n"
+    );
+    assert!(read("characters/ann.md").contains("name: Mary Ann\n"));
+    assert!(read("characters/bo.md").contains("  Mary Ann: trust\n"));
+    assert_eq!(
+        read("dismissed.txt"),
+        "# kept\nleak:1:mary ann:x\tmeant it\n"
+    );
+    let story = Project::load(&root).unwrap();
+    assert!(check(&story)
+        .iter()
+        .all(|f| story.dismissed.contains(&f.id)));
+    let before = &snapshots(&root)[0];
+    assert_eq!(before.name, done.snapshot);
+    assert_eq!(
+        fs::read_to_string(before.folder.join("scenes/1.md")).unwrap(),
+        scene
+    );
+}
+
+#[test]
+fn renaming_a_fact_can_merge_two() {
+    let root = project(
+        "rename-fact",
+        &[
+            (
+                "characters/ann.md",
+                "---\nname: Ann\nknows:\n  - Kye\n---\n",
+            ),
+            ("scenes/1.md", "@Ann learns [[key]]\n@plants [[kye]]\n"),
+            ("scenes/2.md", "@Ann acts-on [[KYE]]\n"),
+        ],
+    );
+    rename_fact(&root, "kye", "key").unwrap();
+    let read = |path: &str| fs::read_to_string(root.join(path)).unwrap();
+    assert!(read("characters/ann.md").contains("  - key\n"));
+    assert_eq!(read("scenes/2.md"), "@Ann acts-on [[key]]\n");
+    // A setup with the same name is a different thing.
+    assert_eq!(
+        read("scenes/1.md"),
+        "@Ann learns [[key]]\n@plants [[kye]]\n"
+    );
+}
+
+#[test]
+fn a_rename_that_cannot_be_done_changes_nothing() {
+    let root = project(
+        "rename-refused",
+        &[
+            ("characters/ann.md", "---\nname: Ann\n---\n"),
+            ("characters/bo.md", "---\nname: Bo\n---\n"),
+            ("scenes/1.md", "@Ann learns [[x]]\n"),
+        ],
+    );
+    assert!(rename_character(&root, "Ann", "bo").is_err());
+    assert!(rename_character(&root, "Ann", "a: b").is_err());
+    assert!(rename_character(&root, "Nobody", "Cy").is_err());
+    assert!(rename_fact(&root, "x", "a, b").is_err());
+    assert!(rename_fact(&root, "missing", "y").is_err());
+    assert!(snapshots(&root).is_empty());
+    assert_eq!(
+        fs::read_to_string(root.join("scenes/1.md")).unwrap(),
+        "@Ann learns [[x]]\n"
+    );
 }

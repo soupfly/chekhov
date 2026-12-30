@@ -377,7 +377,7 @@ pub(crate) fn toml_value(text: &str, key: &str) -> Option<String> {
 }
 
 /// `@Who verb [[target]]`, `@[[Long Name]] verb [[target]]`, or `@plants [[x]]`.
-fn parse_tag(line: &str) -> Option<Tag> {
+pub(crate) fn parse_tag(line: &str) -> Option<Tag> {
     let rest = line.strip_prefix('@')?;
     let (first, rest) = match rest.strip_prefix("[[") {
         Some(bracketed) => {
