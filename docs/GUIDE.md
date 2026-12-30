@@ -124,8 +124,8 @@ Jonah waited until the ferryman turned his back.
 ```
 
 `well-key` is a name you make up for a **fact**: something a character can know or not
-know. Use the same name each time you mean the same fact. Tags never appear in what you
-export.
+know. Use the same name each time you mean the same fact; capitals don't matter. Tags
+never appear in what you export.
 
 | Tag | Meaning |
 |---|---|
@@ -143,6 +143,11 @@ export.
 | `@Name arc [[forgives herself]]` | A step in their character arc |
 
 A name with a space goes in brackets: `@[[Old Tom]] learns [[well-key]]`.
+
+If a character goes by other names, list them on their page, as in
+`aliases: [Tom, Grandpa]`, and any of them will do. The spoiler-safe wiki is the
+exception: an alias may be a disguise, so what happens under one isn't shown on the
+character's page.
 
 **Two shortcuts.** As you type `@` or `[[`, suggestions appear above the text; click one,
 or press Ctrl+Space for the first. Or open **What changes here?**, choose who, what and
@@ -187,9 +192,10 @@ The panel on the right lists what doesn't add up:
 | Payoff with no setup | Something pays off that was never planted |
 | Not born yet / Already dead | A scene is dated outside someone's lifetime |
 | Descriptions clash | Green eyes here, brown eyes there |
+| Possible misspelled name | A name in a tag or "Who's there" is one letter off another |
 | Choice leads nowhere / Scene can't be reached | Interactive stories only |
 
-Tick **Also look for name slips** to also get guesses about misspelled names, and
+Tick **Also look for name slips** to also get guesses about misspelled names in your prose, and
 characters named in a scene but missing from its "Who's there".
 
 If a finding is fine, because the mistake is your character's or you meant it, press
@@ -219,6 +225,17 @@ change: Lets Ines in
 - `born:` and `died:` are checked against dated scenes.
 - **As of a scene** shows what they knew, what they were like and how they felt at any
   point in the story.
+
+### Renaming
+
+To rename a character, open their page, type the new name and press **Rename everywhere**.
+To rename a fact, choose it on the **Knowledge** view and press **Rename this fact**.
+Giving a fact the name of another makes the two one.
+
+Tags, scene cards, `knows:`, relationships and `[[links]]` change. Your prose doesn't, and
+neither do aliases or what you wrote under them. A snapshot is saved first, so you can go
+back on the **History** view. Names shared with a series can't be renamed from one book.
+A what-if branch made earlier still has the old name, so rename there too before merging.
 
 Type `[[Old Tom]]` in any page to link to another; each page lists what links to it.
 
@@ -380,7 +397,8 @@ models: the checks are plain rules applied to what you tagged.
 - **A finding is wrong.** Dismiss it. If Chekhov misread your story,
   [tell us](https://github.com/soupfly/chekhov/issues/new/choose).
 - **I expected a finding and got none.** Check that the fact has exactly the same name in
-  both tags, and that character names match.
+  both tags (apart from capitals), and that other names a character goes by are listed as
+  their aliases.
 - **Letters show as boxes.** Install a font for that language, such as Noto, and restart
   Chekhov.
 

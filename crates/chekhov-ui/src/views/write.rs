@@ -24,6 +24,8 @@ pub struct State {
     /// Where the half-typed word starts, where it ends, and what could finish it.
     suggest: Option<Suggest>,
     show_versions: bool,
+    /// The character being renamed, and the new name so far.
+    rename: (String, String),
 }
 
 impl Default for State {
@@ -42,6 +44,7 @@ impl Default for State {
             as_of: None,
             suggest: None,
             show_versions: false,
+            rename: Default::default(),
         }
     }
 }
@@ -553,6 +556,15 @@ fn changes(
     });
 }
 
+/// What the writer is told after a rename.
+pub(crate) fn renamed(old: &str, new: &str, done: &chekhov_core::Renamed) -> String {
+    format!(
+        "Renamed {old} to {new} in {}. To undo, restore \"{}\" on History.",
+        crate::widgets::count(done.files, "file"),
+        done.snapshot
+    )
+}
+
 /// What is shown above a character, place or item.
 fn sheet_tools(
     ui: &mut egui::Ui,
@@ -570,6 +582,31 @@ fn sheet_tools(
                 scene_links(ui, "In scenes:", &scenes, actions);
             }
             ui.weak("In the header, \"knows:\" is what they know before the story starts.");
+            if state.rename.0 != page.id {
+                state.rename = (page.id.clone(), String::new());
+            }
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut state.rename.1)
+                        .hint_text("New name")
+                        .desired_width(140.0),
+                );
+                let ready = !state.rename.1.trim().is_empty();
+                if ui
+                    .add_enabled(ready, egui::Button::new("Rename everywhere"))
+                    .on_hover_text("Updates tags, scene cards and links, not your prose")
+                    .clicked()
+                {
+                    let old = page.name.clone();
+                    let new = state.rename.1.trim().to_string();
+                    state.rename.1.clear();
+                    actions.push(Action::Change(Box::new(move |root| {
+                        chekhov_core::rename_character(root, &old, &new)
+                            .map(|done| renamed(&old, &new, &done))
+                            .map_err(|e| format!("Couldn't rename: {e}"))
+                    })));
+                }
+            });
             egui::CollapsingHeader::new("As of a scene")
                 .id_salt("as-of")
                 .show(ui, |ui| as_of(ui, project, &page.name, state));

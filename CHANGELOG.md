@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Rename a character or a fact everywhere at once: on the character's page, on the
+  **Knowledge** view, or with `chekhov rename`. A snapshot is saved first.
+- An alias in a tag or "who's there" now counts as that character, so it no longer
+  causes false warnings. (A finding you dismissed under an alias may show up once more.)
+- Facts and setups that differ only in capitals are now the same one.
+- A name in a tag that is one letter off another is pointed out.
 - A **Help** button (and F1) opens the guide inside Chekhov, on the start screen and in
   a story. It works offline.
 - The README has a step-by-step "How to use it".

@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 
 use crate::header::{self, unquote, Header};
 use crate::{
-    dismiss, order, place, text, time, Calendar, Character, Item, Place, Problem, Scene, Tag, Verb,
+    dismiss, names, order, place, text, time, Calendar, Character, Item, Place, Problem, Scene,
+    Tag, Verb,
 };
 
 /// The newest project format this version understands.
@@ -25,7 +26,7 @@ pub struct Settings {
     pub series: Option<PathBuf>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Project {
     pub title: String,
     pub root: PathBuf,
@@ -282,6 +283,7 @@ impl Project {
                 place: header.text("place").map(id_of),
                 pov,
                 present,
+                by_alias: Vec::new(),
                 day: 0,
                 dated: false,
                 minute: None,
@@ -315,6 +317,7 @@ impl Project {
             }
         }
         time::resolve(&mut scenes, &settings.calendar, &mut problems);
+        names::settle(&mut characters, &mut scenes);
         let reasons = dismiss::read(root).map_err(|e| error(&root.join("dismissed.txt"), e))?;
 
         Ok(Project {
@@ -374,7 +377,7 @@ pub(crate) fn toml_value(text: &str, key: &str) -> Option<String> {
 }
 
 /// `@Who verb [[target]]`, `@[[Long Name]] verb [[target]]`, or `@plants [[x]]`.
-fn parse_tag(line: &str) -> Option<Tag> {
+pub(crate) fn parse_tag(line: &str) -> Option<Tag> {
     let rest = line.strip_prefix('@')?;
     let (first, rest) = match rest.strip_prefix("[[") {
         Some(bracketed) => {
@@ -403,6 +406,7 @@ fn parse_tag(line: &str) -> Option<Tag> {
         who,
         verb,
         target: target.to_string(),
+        alias: false,
     })
 }
 

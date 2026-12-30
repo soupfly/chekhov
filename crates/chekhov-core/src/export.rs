@@ -422,6 +422,14 @@ document.getElementById("save").onclick = function () {
 /// because they may say anything.
 fn wiki(project: &Project, upto: usize) -> String {
     let upto = upto.min(project.scenes.len().saturating_sub(1));
+    // An alias may be a disguise the reader hasn't seen through, so nothing
+    // said under one is put under the real name.
+    let mut project = project.clone();
+    for scene in &mut project.scenes {
+        scene.tags.retain(|t| !t.alias);
+        scene.present.retain(|p| !scene.by_alias.contains(p));
+    }
+    let project = &project;
     let seen = &project.scenes[..project.scenes.len().min(upto + 1)];
     let mut body = format!(
         "<h1>{}</h1><p><em>Safe to read after scene {} of {}.</em></p><h2>Characters</h2>",

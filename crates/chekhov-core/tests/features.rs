@@ -71,10 +71,7 @@ fn dates_lifetimes_and_being_in_two_places() {
             ),
         ],
     );
-    assert_eq!(
-        ids(&root),
-        ["twice:1:2:ann", "unborn:3:ann", "dead:4:annie"]
-    );
+    assert_eq!(ids(&root), ["twice:1:2:ann", "unborn:3:ann", "dead:4:ann"]);
 }
 
 #[test]
